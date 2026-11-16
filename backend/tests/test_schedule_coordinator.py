@@ -147,3 +147,4 @@ class TestFarmScheduleEndpoint:
     def test_get_farm_schedule_farm_not_found(self, client: TestClient):
         resp = client.get("/api/v1/farms/99999/schedule")
         assert resp.status_code == 404
+

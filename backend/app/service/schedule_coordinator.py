@@ -243,3 +243,4 @@ class FarmScheduleCoordinator:
                 p.irrigation_required = False
                 p.rationing_applied = True
                 p.evidence.append("Water Budget Exhausted: Irrigation deferred to next cycle due to farm-level deficit.")
+
