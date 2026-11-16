@@ -1,13 +1,36 @@
 # Autonomous Farming Agents for Intelligent Irrigation Scheduling and Water Conservation
 
-A completely software-based Agentic AI system for intelligent irrigation scheduling and water conservation.
+A comprehensive, 100% software-based **Interactive Virtual Farm, Agricultural Digital Twin, and Agentic AI Platform** for precision irrigation scheduling, dynamic root-zone water balance modeling, deep reinforcement learning, and water conservation.
 
+---
+
+## 🚀 Quick Access Dashboard Links
+
+When running locally, access the interactive interfaces and APIs via these links:
+
+| Interface | Direct URL | Description |
+|---|---|---|
+| **🧪 Interactive Decision Console** | **[http://localhost:3000/irrigation/decision](http://localhost:3000/irrigation/decision)** | **Primary experimentation interface**: Tune soil parameters, weather variables, crop growth stages, and water availability, and execute the 10-agent LangGraph pipeline in real time. |
+| **🌾 Virtual Farm & Digital Twin** | **[http://localhost:3000](http://localhost:3000)** *(Tab: Virtual Farm & Digital Twin)* | **Interactive 2D Farm Canvas**: Live zone telemetry, root-zone depletion bars, manual irrigation controls, and multi-day drydown batch scenario simulation. |
+| **📊 Water Conservation Board** | **[http://localhost:3000](http://localhost:3000)** *(Virtual Farm &rarr; Conservation Board)* | **Water Conservation Board**: Real-time irrigation water use efficiency (IWUE), Liters conserved, decision distribution, and daily trend vs. conventional baseline. |
+| **🤖 PPO Deep RL Benchmark** | **[http://localhost:3000](http://localhost:3000)** *(Virtual Farm &rarr; PPO Benchmark)* | **Actor-Critic vs. Rule Engine**: Side-by-side benchmarking of trained PPO policy against classical FAO-56 rules with action softmax distribution. |
+| **📅 Farm Schedule & Timeline** | **[http://localhost:3000](http://localhost:3000)** *(Virtual Farm &rarr; Farm Schedule)* | **Hydraulic Deconfliction**: Staggered sequential zone irrigation windows enforcing main pump capacity and water budget rationing. |
+| **📖 Backend Swagger API Docs** | **[http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs)** | Interactive OpenAPI / Swagger UI to test and execute all backend REST endpoints. |
+| **💓 System Health Check** | **[http://127.0.0.1:8080/api/v1/health](http://127.0.0.1:8080/api/v1/health)** | Live FastAPI system and database connectivity health probe. |
+
+---
 
 ## Project Overview
 
-Agriculture accounts for approximately 70% of global freshwater withdrawals, with conventional calendar-based irrigation often leading to significant over-irrigation, deep drainage runoff, and nutrient leaching. Conversely, under-irrigation induces acute crop moisture stress, impairing yield.
+Agriculture accounts for approximately 70% of global freshwater withdrawals. Conventional fixed-calendar schedules often cause massive over-irrigation, deep percolation losses, and nutrient leaching. Conversely, delayed irrigation induces acute plant water stress, impairing yield.
 
-This system replaces static scheduling with a multi-agent AI architecture grounded in **FAO-56 Penman-Monteith physics equations**, dynamic root-zone soil water balance modeling, machine learning evapotranspiration ($ET_0$) forecasting, and explainable AI (XAI).
+This platform replaces static scheduling with an autonomous multi-agent software architecture grounded in:
+1. **FAO-56 Penman-Monteith Physics Equations**: 13-step thermodynamic reference evapotranspiration ($ET_0$) and crop evapotranspiration ($ET_c = ET_0 \times K_c$).
+2. **Dynamic Soil Water Balance Modeling**: Continuous accounting of Total Available Water ($TAW$), Readily Available Water ($RAW$), root-zone depletion ($D_r$), and water stress index ($K_s$).
+3. **Deep Reinforcement Learning (DRL)**: Official Gymnasium environment (`IrrigationGymEnv`) with a calibrated PPO Actor-Critic policy network balancing crop stress reduction and water conservation.
+4. **Interactive Agricultural Digital Twin**: 2D SVG farm zone topology canvas, manual irrigation controls with application efficiency ($\eta$), multi-day batch scenario simulation, and telemetry event history.
+5. **Multi-Zone Hydraulic Coordination**: Schedule deconfliction preventing simultaneous zone irrigation from exceeding pump flow capacity ($Q_{\max} = 50{,}000\text{ L/h}$) with priority-based water rationing.
+6. **Explainable AI (XAI)**: Synthesizes natural language advisories attributing every recommendation to exact agronomic and physical facts.
 
 > **Architectural Guarantee**: All numerical values ($ET_0$, $ET_c$, application depths in mm, volumes in Liters, soil stress indices, crop coefficients $K_c$) originate strictly from validated mathematical equations and machine learning models — **never from LLM hallucinations**.
 
@@ -15,7 +38,7 @@ This system replaces static scheduling with a multi-agent AI architecture ground
 
 ## Multi-Agent Architecture
 
-The system operates as a coordinated multi-agent workflow orchestrated using **LangGraph**:
+The core decision system operates as a 10-node sequential agent workflow orchestrated using **LangGraph**:
 
 ```mermaid
 flowchart TD
@@ -36,7 +59,7 @@ flowchart TD
 
 1. **Weather Intelligence Agent (`WeatherAgent`)**:
    - Ingests agro-meteorology from NASA POWER and OpenWeatherMap APIs.
-   - Computes rainfall probability, wind velocity, and evaluates irrigation suitability rules.
+   - Evaluates rain forecasts, wind velocities, and ambient freezing/heatwave thresholds.
 2. **Soil Moisture Agent (`SoilAgent`)**:
    - Models zone soil profiles ($\theta$, $\theta_{FC}$, $\theta_{WP}$).
    - Computes Total Available Water ($TAW$), Readily Available Water ($RAW$), and root-zone depletion ($D_r$).
@@ -55,7 +78,7 @@ flowchart TD
 7. **Zone Irrigation Agent (`ZoneIrrigationAgent`)**:
    - Multi-zone precision scheduler handling heterogeneous soils, crops, and emitter hydraulic limits.
 8. **Water Conservation & Optimization Agent (`WaterOptimizationAgent`)**:
-   - Computes water savings in mm, percentage reduction, and Liters saved vs conventional 25.0 mm schedules.
+   - Computes water savings in mm, percentage reduction, and Liters saved vs conventional baseline schedules.
    - Audits over-irrigation prevention (averted deep drainage) and under-irrigation safeguards.
 9. **Risk & Anomaly Agent (`RiskAnomalyAgent`)**:
    - Evaluates hazards: frost ($\le 2^\circ\text{C}$), heatwaves ($\ge 38^\circ\text{C}$), rain conflict ($\ge 5\text{ mm}$), high wind ($\ge 8\text{ m/s}$), waterlogging, severe drought, and sensor anomalies.
@@ -64,13 +87,97 @@ flowchart TD
 
 ---
 
+## Interactive Digital Twin & Platform Features
+
+### 1. Interactive 2D Farm Canvas & Zone Inspection
+- Visual SVG canvas of farm fields and sub-zones with live volumetric soil moisture ($\theta$) status.
+- Color-coded condition indicators: Optimal (Emerald), Mild Stress (Amber), Severe Drought (Red), Saturated (Cyan).
+- Inspection panel showing root-zone moisture positioning relative to Permanent Wilting Point (WP) and Field Capacity (FC), stress index ($K_s$), and irrigation method with efficiency ratings.
+
+### 2. Manual Irrigation & Physical Refill Engine
+- Interactive modal with real-time bidirectional conversion:
+  $$\text{Volume (L)} = \text{Depth (mm)} \times \text{Area (ha)} \times 10{,}000$$
+- Application efficiency adjustment ($\eta = 0.90$ for drip, $0.80$ for sprinkler, $0.65$ for surface).
+- Net root-zone moisture replenishment:
+  $$\Delta\theta = \frac{I_{\text{net}}}{10 \times Z_r}$$
+- Automatic deep percolation calculation when $\theta_{\text{theo}} > \theta_{FC}$:
+  $$DP = (\theta_{\text{theo}} - \theta_{FC}) \times 10 \times Z_r$$
+- Pumping duration computation from emitter flow rate ($Q$):
+  $$T_{\text{min}} = \left(\frac{V_L}{Q}\right) \times 60$$
+
+### 3. Multi-Day Scenario Studio & Batch Simulation
+- Stepper controls to advance time by $1$ day, $3$ days, or custom durations up to $30$ days.
+- Preset meteorological stress scenarios:
+  - **Extreme Drydown**: $0\text{ mm}$ rainfall to simulate rapid depletion and drought onset.
+  - **Monsoon Storm**: High precipitation ($35\text{ mm/day}$) to test waterlogging safeguards.
+  - **Autonomous Refill**: Evaluates automated trigger thresholds.
+- Batch simulation banner reporting cumulative rain, cumulative $ET_0$, final moisture levels, and accumulated stress-days per zone.
+
+### 4. Zone Telemetry Dynamics & Historical Event Audit
+- Interactive Recharts `ComposedChart` plotting time-series volumetric soil moisture ($\theta$) alongside applied irrigation depths.
+- Visual reference thresholds for Field Capacity (FC) and Permanent Wilting Point (WP).
+- Tabular event log displaying timestamp, decision outcome, volume applied, duration, atmospheric demand ($ET_0, ET_c$), and confidence scores.
+
+### 5. FAO-56 Penman-Monteith 13-Step Thermodynamic Breakdown Modal
+- Accessible via the **"Thermodynamic Breakdown (FAO-56)"** button in the digital twin.
+- **Thermodynamic Balance Tab**: Displays grass reference $ET_0$, crop $ET_c$, daily water requirement in L/ha/day, and energy partitioning (Radiation component $R_n$ vs. Aerodynamic component $u_2(e_s - e_a)$).
+- **13-Step Equation Trace Tab**: Step-by-step mathematical derivation with equations, intermediate values, and Allen et al. (1998) references.
+- **Climate Simulator Tab**: Real-time microclimate sensitivity analysis sliders for $T_{\max}, T_{\min}$, wind speed, and solar radiation.
+
+### 6. Water Conservation Summary Board
+- Aggregates multi-day irrigation records over rolling windows ($7$ to $90$ days).
+- Computes Irrigation Water Use Efficiency ($\text{IWUE} = \frac{ET_c}{\text{Applied}}$).
+- Visual comparison against a configurable conventional fixed-interval baseline (default $6.0\text{ mm/day}$).
+- Recharts daily trend chart plotting conventional baseline, crop demand $ET_c$, rainfall, and actual water applied.
+
+### 7. Deep Reinforcement Learning (DRL) & PPO Benchmark Card
+- Implements `IrrigationGymEnv` conforming to the official Gymnasium API.
+- PPO Actor-Critic policy evaluator computing action probabilities over $[0, 5, 10, 15, 25]\text{ mm}$.
+- Side-by-side benchmarking card comparing the neural policy against classical FAO-56 rules.
+- Policy alignment classifications: `AGREE`, `DEFICIT_SAVINGS`, `RAIN_HARVEST`, and `DIVERGENT` with explainable commentary.
+
+### 8. Consolidated Farm Schedule & Hydraulic Deconfliction
+- Multi-zone schedule coordinator enforcing shared main pump flow capacity ($Q_{\max} = 50{,}000\text{ L/h}$).
+- Staggers conflicting simultaneous zone starts into sequential, non-overlapping operational windows ($T_{\text{start}} \rightarrow T_{\text{end}}$).
+- Priority-based water rationing when total farm demand exceeds shared water budget.
+
+---
+
+## REST API Reference
+
+The FastAPI backend provides a comprehensive, documented REST API under `/api/v1`:
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/v1/health` | System and database connectivity health probe |
+| `GET` | `/api/v1/health/database` | Detailed PostgreSQL connection diagnostics |
+| `GET` | `/api/v1/farms` | List all farms, fields, and zones with live telemetry |
+| `GET` | `/api/v1/farms/{farm_id}` | Retrieve details of a specific farm |
+| `GET` | `/api/v1/farms/{farm_id}/schedule` | Consolidated multi-zone deconflicted irrigation schedule |
+| `GET` | `/api/v1/crops` | List seeded FAO-56 crop profiles, growth stages, and $K_c$ curves |
+| `GET` | `/api/v1/crops/{name}` | Retrieve crop profile and phenology by name |
+| `POST` | `/api/v1/irrigation/decision` | Execute 10-agent LangGraph irrigation decision workflow |
+| `GET` | `/api/v1/irrigation/history` | Query persistent decision execution audit records |
+| `GET` | `/api/v1/et0/derivation` | 13-step FAO-56 Penman-Monteith equation derivation trace |
+| `POST` | `/api/v1/et0/calculate` | Calculate FAO-56 $ET_0$ with custom weather parameters |
+| `POST` | `/api/v1/rl/benchmark` | Side-by-side benchmark: PPO Policy vs. Rule-Based Engine |
+| `GET` | `/api/v1/analytics/conservation-summary` | Water conservation performance, IWUE, and trend data |
+| `POST` | `/api/v1/simulation/advance` | Advance virtual farm IoT telemetry by 1 day |
+| `POST` | `/api/v1/simulation/batch-advance` | Advance virtual farm simulation across multi-day batch scenario |
+| `POST` | `/api/v1/simulation/irrigate-manual` | Apply manual irrigation with physical moisture refill and percolation |
+| `GET` | `/api/v1/agents/zones/{zone_id}/history` | Retrieve historical irrigation events for a zone |
+| `GET` | `/api/v1/agents/zones/{zone_id}/soil-history` | Retrieve raw volumetric soil moisture telemetry records |
+| `POST` | `/api/v1/agents/run` | Trigger multi-agent pipeline from raw dictionary context |
+
+---
+
 ## Tech Stack
 
-- **Backend**: Python 3.12, FastAPI, SQLAlchemy 2.0, PostgreSQL 17, Alembic
-- **Orchestration**: LangGraph, LangChain, Pydantic v2
-- **Machine Learning**: Scikit-Learn (Gradient Boosting Regressor), Pandas, NumPy
+- **Backend**: Python 3.12, FastAPI, SQLAlchemy 2.0, PostgreSQL 17, Alembic, Pydantic v2
+- **Orchestration**: LangGraph, LangChain
+- **Machine Learning & DRL**: Scikit-Learn (Gradient Boosting Regressor), Gymnasium 1.4, NumPy, Pandas
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Recharts
-- **Simulation**: Virtual IoT environmental and soil moisture dynamic simulator
+- **Simulation**: Custom physical digital twin, FAO-56 Penman-Monteith thermodynamic engine
 
 ---
 
@@ -78,48 +185,64 @@ flowchart TD
 
 ### 1. Prerequisites
 - Python 3.12+
-- Node.js 20+ & npm
-- PostgreSQL 17 (port 5432)
+- Node.js 20+ & npm / pnpm
+- PostgreSQL 17 running on localhost:5432 (`autonomous_farming` database)
 
 ### 2. Backend Setup
 ```powershell
 cd backend
+
+# Activate virtual environment
 .\.venv\Scripts\Activate.ps1
-# Install dependencies if not already installed
+
+# Install dependencies
 pip install -r requirements.txt
 
 # Run migrations and seed database
 alembic upgrade head
 python -m app.database.seed
 
-# Run backend tests
+# Run the complete test suite (259 tests)
 pytest -v
 
-# Start FastAPI backend server
+# Start FastAPI backend server (port 8080)
 uvicorn app.main:app --reload --port 8080
 ```
 
 ### 3. Frontend Setup
 ```powershell
 cd frontend
+
+# Install packages
 npm install
-npm run build
+
+# Type-check and production build
+npx tsc --noEmit
+npx vite build
+
+# Start development dev server (port 3000)
 npm run dev
 ```
-Open **`http://localhost:3000/irrigation/decision`** to access the interactive experimentation console, or **`http://localhost:3000`** for the overview dashboard.
+
+Open **`http://localhost:3000`** in your browser to explore the **Virtual Farm & Digital Twin**, **Water Conservation Board**, **PPO Policy Benchmark**, and **Interactive Decision Console**.
 
 ---
 
-## API Documentation
+## Testing & Quality Assurance
 
-When the backend server is running, interactive Swagger UI documentation is available at:
-**`http://127.0.0.1:8080/docs`**
+The codebase includes an extensive automated test suite covering all services, physics calculations, machine learning components, agent execution states, and REST API endpoints:
 
-Key API Endpoints:
-- `POST /api/v1/irrigation/decision`: Execute multi-agent irrigation decision with custom agricultural inputs
-- `GET /api/v1/irrigation/history`: Query persistent execution and decision audit history
-- `GET /api/v1/health`: System and database health status
-- `GET /api/v1/farms`: List all active farms, fields, and zones
-- `GET /api/v1/crops`: Seeded FAO-56 crop database
-- `POST /api/v1/agents/run`: Trigger full multi-agent orchestration workflow
-- `POST /api/v1/simulation/advance`: Advance virtual farm IoT telemetry and day cycle
+```powershell
+# Run all backend tests
+pytest tests/ -v
+
+# Output: 259 passed in 13.5s (100% pass rate)
+```
+
+Test coverage includes:
+- FAO-56 Penman-Monteith 13-step calculation verification
+- Root-zone soil water balance, $TAW$, $RAW$, and depletion equations
+- Gymnasium environment step dynamics, deep percolation, and reward accounting
+- PPO policy inference, softmax probability generation, and alignment classification
+- Multi-zone schedule coordination, pump flow limits, and water budget rationing
+- Full 10-node LangGraph orchestration workflow error containment and telemetry persistence
