@@ -6,17 +6,20 @@ A comprehensive, 100% software-based **Interactive Virtual Farm, Agricultural Di
 
 ## 🚀 Quick Access Dashboard Links
 
-When running locally, access the interactive interfaces and APIs via these links:
+When running locally, both frontend and backend run seamlessly connected via **[http://localhost:3000](http://localhost:3000)** (or unified on **[http://localhost:8080](http://localhost:8080)**). Access all interactive features via these verified links:
 
 | Interface | Direct URL | Description |
 |---|---|---|
+| **🌾 Full-Stack Application** | **[http://localhost:3000](http://localhost:3000)** | **Main Web Application**: Access all features, farm digital twin, analytics, and navigation tabs. |
 | **🧪 Interactive Decision Console** | **[http://localhost:3000/irrigation/decision](http://localhost:3000/irrigation/decision)** | **Primary experimentation interface**: Tune soil parameters, weather variables, crop growth stages, and water availability, and execute the 10-agent LangGraph pipeline in real time. |
 | **🌾 Virtual Farm & Digital Twin** | **[http://localhost:3000](http://localhost:3000)** *(Tab: Virtual Farm & Digital Twin)* | **Interactive 2D Farm Canvas**: Live zone telemetry, root-zone depletion bars, manual irrigation controls, and multi-day drydown batch scenario simulation. |
 | **📊 Water Conservation Board** | **[http://localhost:3000](http://localhost:3000)** *(Virtual Farm &rarr; Conservation Board)* | **Water Conservation Board**: Real-time irrigation water use efficiency (IWUE), Liters conserved, decision distribution, and daily trend vs. conventional baseline. |
 | **🤖 PPO Deep RL Benchmark** | **[http://localhost:3000](http://localhost:3000)** *(Virtual Farm &rarr; PPO Benchmark)* | **Actor-Critic vs. Rule Engine**: Side-by-side benchmarking of trained PPO policy against classical FAO-56 rules with action softmax distribution. |
 | **📅 Farm Schedule & Timeline** | **[http://localhost:3000](http://localhost:3000)** *(Virtual Farm &rarr; Farm Schedule)* | **Hydraulic Deconfliction**: Staggered sequential zone irrigation windows enforcing main pump capacity and water budget rationing. |
-| **📖 Backend Swagger API Docs** | **[http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs)** | Interactive OpenAPI / Swagger UI to test and execute all backend REST endpoints. |
-| **💓 System Health Check** | **[http://127.0.0.1:8080/api/v1/health](http://127.0.0.1:8080/api/v1/health)** | Live FastAPI system and database connectivity health probe. |
+| **📖 Backend Swagger API Docs** | **[http://127.0.0.1:8080/docs](http://127.0.0.1:8080/docs)** | Interactive OpenAPI / Swagger UI to test and execute all backend REST endpoints directly. |
+| **💓 System Health Check** | **[http://127.0.0.1:8080/api/v1/health](http://127.0.0.1:8080/api/v1/health)** | Live FastAPI system and database connectivity health probe (also at `http://localhost:3000/api/v1/health`). |
+
+> ⚡ **Single Command Launcher**: Run `python start.py` or double-click `start.bat` to launch both backend and frontend servers simultaneously!
 
 ---
 
@@ -188,7 +191,36 @@ The FastAPI backend provides a comprehensive, documented REST API under `/api/v1
 - Node.js 20+ & npm / pnpm
 - PostgreSQL 17 running on localhost:5432 (`autonomous_farming` database)
 
-### 2. Backend Setup
+---
+
+### ⚡ 2. Single-Command Startup (Frontend + Backend Connected)
+
+To launch both the FastAPI backend and Vite frontend with a single command from the project root:
+
+```powershell
+# Option A: Cross-platform Python launcher (recommended)
+python start.py
+
+# Option B: Windows Batch launcher
+start.bat
+
+# Option C: PowerShell script
+.\start.ps1
+
+# Option D: npm root script
+npm start
+```
+
+Both servers start concurrently:
+- **Frontend**: `http://localhost:3000` (auto-proxies `/api` requests to backend port 8080)
+- **Backend API & Swagger**: `http://localhost:8080/docs`
+- Pressing `Ctrl+C` cleanly terminates both processes.
+
+---
+
+### 3. Manual Component-by-Component Setup (Alternative)
+
+#### Backend Setup
 ```powershell
 cd backend
 
@@ -209,7 +241,7 @@ pytest -v
 uvicorn app.main:app --reload --port 8080
 ```
 
-### 3. Frontend Setup
+#### Frontend Setup
 ```powershell
 cd frontend
 
