@@ -1,0 +1,10 @@
+{
+  "name": "autonomous-farming-agents-root",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive Virtual Farm, Agricultural Digital Twin, and Autonomous Farming Agents Platform",
+  "scripts": {
+    "start": "python start.py",
+    "dev": "python start.py"
+  }
+}

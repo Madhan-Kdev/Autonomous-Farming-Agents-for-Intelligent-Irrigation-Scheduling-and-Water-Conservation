@@ -183,6 +183,28 @@ def create_app() -> FastAPI:
     # ---------------------------------------------------------------- #
     app.include_router(router)
 
+    # ---------------------------------------------------------------- #
+    # Frontend SPA Static Files (production / unified delivery)
+    # ---------------------------------------------------------------- #
+    import os
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.responses import FileResponse
+
+    frontend_dist = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")
+    )
+    if os.path.exists(frontend_dist):
+        assets_dir = os.path.join(frontend_dist, "assets")
+        if os.path.exists(assets_dir):
+            app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa(full_path: str) -> FileResponse:
+            file_path = os.path.join(frontend_dist, full_path)
+            if full_path and os.path.isfile(file_path):
+                return FileResponse(file_path)
+            return FileResponse(os.path.join(frontend_dist, "index.html"))
+
     return app
 
 
