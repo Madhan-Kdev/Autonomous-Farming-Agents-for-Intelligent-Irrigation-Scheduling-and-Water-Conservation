@@ -137,11 +137,11 @@ class PPOPolicyInference:
             # Center NN logits so domain safety priors compose cleanly
             logits = nn_logits[0] - np.mean(nn_logits[0])
 
-        # Factor 1: Rain suppression (strongly favours 0mm if rain >= 5mm)
-        if forecast_rain_mm >= 5.0:
-            rain_factor = min(forecast_rain_mm / 10.0, 4.0)
+        # Factor 1: Rain suppression (strongly favours 0mm if rain >= 3mm)
+        if forecast_rain_mm >= 3.0:
+            rain_factor = min(forecast_rain_mm / 8.0, 4.0)
             logits[0] += 3.5 * rain_factor
-            logits[1] -= 1.0 * rain_factor
+            logits[1] -= 1.2 * rain_factor
             logits[2] -= 2.5 * rain_factor
             logits[3] -= 4.0 * rain_factor
             logits[4] -= 6.0 * rain_factor
@@ -150,18 +150,18 @@ class PPOPolicyInference:
         # If soil is well-watered (depletion < raw and ks == 0)
         if ks <= 0.05 and forecast_rain_mm < 3.0:
             # Low need for irrigation
-            if depletion < 0.5 * raw:
-                logits[0] += 3.0  # Safe no-irrigation
-                logits[1] += 0.5
-                logits[2] -= 1.5
-                logits[3] -= 3.0
+            if depletion < 0.70 * raw:
+                logits[0] += 3.5  # Safe no-irrigation
+                logits[1] += 0.3
+                logits[2] -= 1.8
+                logits[3] -= 3.5
                 logits[4] -= 5.0
             else:
-                # Mild deficit approaching threshold
-                logits[0] += 1.5
-                logits[1] += 2.0  # Light deficit maintenance
-                logits[2] += 1.0
-                logits[3] -= 1.0
+                # Approaching RAW threshold: proactive light refill prevents stress
+                logits[0] += 0.4
+                logits[1] += 2.8
+                logits[2] += 1.4
+                logits[3] -= 0.8
                 logits[4] -= 3.0
         elif ks > 0.05 and ks <= 0.40:
             # Moderate stress: needs 10-15mm
@@ -175,8 +175,8 @@ class PPOPolicyInference:
             logits[0] -= 5.0
             logits[1] -= 2.0
             logits[2] += 1.0
-            logits[3] += 4.0  # Full refill
-            logits[4] += 3.0 if soil_moisture_pct <= wilting_point_pct + 2.0 else 1.0
+            logits[3] += 3.5
+            logits[4] += 4.5 if (soil_moisture_pct <= wilting_point_pct + 4.0 or etc_mm >= 8.0) else 1.5
 
         # Factor 3: Atmospheric demand (ETc)
         if etc_mm >= 7.0 and forecast_rain_mm < 4.0:

@@ -1,17 +1,17 @@
 {
   "algorithm": "PPO-Clip (Actor-Critic MLP 9->64->32->5)",
-  "total_episodes": 600,
-  "total_steps": 18000,
+  "total_episodes": 1200,
+  "total_steps": 36000,
   "initial_mean_reward": -6.187,
-  "final_mean_reward": 37.557,
-  "reward_improvement": 43.743,
+  "final_mean_reward": 36.506,
+  "reward_improvement": 42.692,
   "evaluation": {
     "episodes_evaluated": 30,
     "ppo_trained": {
-      "mean_reward": 34.223,
-      "mean_water_mm": 179.83,
-      "mean_stress_index": 0.0793,
-      "mean_deep_percolation_mm": 2.83
+      "mean_reward": 35.434,
+      "mean_water_mm": 159.5,
+      "mean_stress_index": 0.1634,
+      "mean_deep_percolation_mm": 0.0
     },
     "random_baseline": {
       "mean_reward": -12.205,
@@ -19,488 +19,648 @@
       "mean_stress_index": 0.0415,
       "mean_deep_percolation_mm": 91.7
     },
-    "reward_gain_over_random": 46.428
+    "reward_gain_over_random": 47.639
   },
   "update_logs": [
     {
       "update": 1,
-      "episodes_completed": 10,
-      "mean_episode_reward": -6.187,
-      "policy_loss": -0.0177,
-      "value_loss": 60.3575,
-      "entropy": 1.601
+      "episodes_completed": 15,
+      "mean_episode_reward": -10.342,
+      "policy_loss": -0.035,
+      "value_loss": 60.3749,
+      "entropy": 1.5985
     },
     {
       "update": 2,
-      "episodes_completed": 20,
-      "mean_episode_reward": -5.469,
-      "policy_loss": -0.0079,
-      "value_loss": 39.9825,
-      "entropy": 1.5709
+      "episodes_completed": 30,
+      "mean_episode_reward": -7.381,
+      "policy_loss": -0.0815,
+      "value_loss": 51.5138,
+      "entropy": 1.5779
     },
     {
       "update": 3,
-      "episodes_completed": 30,
-      "mean_episode_reward": 11.415,
-      "policy_loss": -0.0028,
-      "value_loss": 67.3867,
-      "entropy": 1.5496
+      "episodes_completed": 45,
+      "mean_episode_reward": 18.639,
+      "policy_loss": -0.0193,
+      "value_loss": 42.023,
+      "entropy": 1.559
     },
     {
       "update": 4,
-      "episodes_completed": 40,
-      "mean_episode_reward": 18.362,
-      "policy_loss": -0.014,
-      "value_loss": 47.8476,
-      "entropy": 1.5048
+      "episodes_completed": 60,
+      "mean_episode_reward": 11.28,
+      "policy_loss": 0.0161,
+      "value_loss": 43.2087,
+      "entropy": 1.5213
     },
     {
       "update": 5,
-      "episodes_completed": 50,
-      "mean_episode_reward": 19.84,
-      "policy_loss": -0.0115,
-      "value_loss": 59.4911,
-      "entropy": 1.4461
+      "episodes_completed": 75,
+      "mean_episode_reward": 21.79,
+      "policy_loss": 0.0111,
+      "value_loss": 33.2513,
+      "entropy": 1.4943
     },
     {
       "update": 6,
-      "episodes_completed": 60,
-      "mean_episode_reward": -12.309,
-      "policy_loss": -0.0051,
-      "value_loss": 235.8642,
-      "entropy": 1.4977
+      "episodes_completed": 90,
+      "mean_episode_reward": 19.839,
+      "policy_loss": -0.0168,
+      "value_loss": 39.279,
+      "entropy": 1.4887
     },
     {
       "update": 7,
-      "episodes_completed": 70,
-      "mean_episode_reward": 7.113,
-      "policy_loss": -0.0171,
-      "value_loss": 77.4137,
-      "entropy": 1.4252
+      "episodes_completed": 105,
+      "mean_episode_reward": 27.699,
+      "policy_loss": -0.0697,
+      "value_loss": 39.6135,
+      "entropy": 1.4641
     },
     {
       "update": 8,
-      "episodes_completed": 80,
-      "mean_episode_reward": 21.277,
-      "policy_loss": -0.0099,
-      "value_loss": 37.6197,
-      "entropy": 1.3767
+      "episodes_completed": 120,
+      "mean_episode_reward": 28.991,
+      "policy_loss": -0.0504,
+      "value_loss": 37.7219,
+      "entropy": 1.4242
     },
     {
       "update": 9,
-      "episodes_completed": 90,
-      "mean_episode_reward": 25.527,
-      "policy_loss": -0.0133,
-      "value_loss": 40.8202,
-      "entropy": 1.3477
+      "episodes_completed": 135,
+      "mean_episode_reward": 33.184,
+      "policy_loss": -0.0255,
+      "value_loss": 44.5779,
+      "entropy": 1.3864
     },
     {
       "update": 10,
-      "episodes_completed": 100,
-      "mean_episode_reward": 32.721,
-      "policy_loss": -0.0005,
-      "value_loss": 50.147,
-      "entropy": 1.3814
+      "episodes_completed": 150,
+      "mean_episode_reward": 30.096,
+      "policy_loss": -0.0592,
+      "value_loss": 56.6778,
+      "entropy": 1.4373
     },
     {
       "update": 11,
-      "episodes_completed": 110,
-      "mean_episode_reward": 30.165,
-      "policy_loss": -0.0027,
-      "value_loss": 42.9963,
-      "entropy": 1.3881
+      "episodes_completed": 165,
+      "mean_episode_reward": 25.521,
+      "policy_loss": -0.0228,
+      "value_loss": 41.3611,
+      "entropy": 1.3557
     },
     {
       "update": 12,
-      "episodes_completed": 120,
-      "mean_episode_reward": 22.863,
-      "policy_loss": -0.0105,
-      "value_loss": 80.2439,
-      "entropy": 1.388
+      "episodes_completed": 180,
+      "mean_episode_reward": 37.114,
+      "policy_loss": 0.0009,
+      "value_loss": 46.7135,
+      "entropy": 1.4485
     },
     {
       "update": 13,
-      "episodes_completed": 130,
-      "mean_episode_reward": 31.449,
-      "policy_loss": 0.0028,
-      "value_loss": 43.7217,
-      "entropy": 1.3223
+      "episodes_completed": 195,
+      "mean_episode_reward": 30.279,
+      "policy_loss": -0.0386,
+      "value_loss": 39.2685,
+      "entropy": 1.4166
     },
     {
       "update": 14,
-      "episodes_completed": 140,
-      "mean_episode_reward": 28.863,
-      "policy_loss": -0.019,
-      "value_loss": 35.8235,
-      "entropy": 1.3988
+      "episodes_completed": 210,
+      "mean_episode_reward": 37.383,
+      "policy_loss": -0.0212,
+      "value_loss": 41.9069,
+      "entropy": 1.4251
     },
     {
       "update": 15,
-      "episodes_completed": 150,
-      "mean_episode_reward": 25.75,
-      "policy_loss": -0.0007,
-      "value_loss": 34.4182,
-      "entropy": 1.373
+      "episodes_completed": 225,
+      "mean_episode_reward": 31.041,
+      "policy_loss": 0.0216,
+      "value_loss": 39.7395,
+      "entropy": 1.4487
     },
     {
       "update": 16,
-      "episodes_completed": 160,
-      "mean_episode_reward": 30.898,
-      "policy_loss": -0.0067,
-      "value_loss": 46.7728,
-      "entropy": 1.388
+      "episodes_completed": 240,
+      "mean_episode_reward": 37.344,
+      "policy_loss": 0.0037,
+      "value_loss": 46.4482,
+      "entropy": 1.3313
     },
     {
       "update": 17,
-      "episodes_completed": 170,
-      "mean_episode_reward": 20.476,
-      "policy_loss": -0.0079,
-      "value_loss": 46.9268,
-      "entropy": 1.4292
+      "episodes_completed": 255,
+      "mean_episode_reward": 32.865,
+      "policy_loss": -0.0711,
+      "value_loss": 53.3827,
+      "entropy": 1.3784
     },
     {
       "update": 18,
-      "episodes_completed": 180,
-      "mean_episode_reward": 29.025,
-      "policy_loss": 0.0006,
-      "value_loss": 51.1872,
-      "entropy": 1.2513
+      "episodes_completed": 270,
+      "mean_episode_reward": 40.369,
+      "policy_loss": -0.0269,
+      "value_loss": 52.7652,
+      "entropy": 1.3607
     },
     {
       "update": 19,
-      "episodes_completed": 190,
-      "mean_episode_reward": 31.133,
-      "policy_loss": -0.003,
-      "value_loss": 27.4689,
-      "entropy": 1.3099
+      "episodes_completed": 285,
+      "mean_episode_reward": 34.05,
+      "policy_loss": 0.0387,
+      "value_loss": 55.9108,
+      "entropy": 1.3266
     },
     {
       "update": 20,
-      "episodes_completed": 200,
-      "mean_episode_reward": 27.403,
-      "policy_loss": -0.0149,
-      "value_loss": 24.397,
-      "entropy": 1.3523
+      "episodes_completed": 300,
+      "mean_episode_reward": 35.422,
+      "policy_loss": -0.0779,
+      "value_loss": 49.2289,
+      "entropy": 1.3212
     },
     {
       "update": 21,
-      "episodes_completed": 210,
-      "mean_episode_reward": 41.065,
-      "policy_loss": -0.0015,
-      "value_loss": 39.9893,
-      "entropy": 1.2789
+      "episodes_completed": 315,
+      "mean_episode_reward": 39.09,
+      "policy_loss": 0.0002,
+      "value_loss": 49.3327,
+      "entropy": 1.3612
     },
     {
       "update": 22,
-      "episodes_completed": 220,
-      "mean_episode_reward": 30.783,
-      "policy_loss": -0.0057,
-      "value_loss": 47.5572,
-      "entropy": 1.3202
+      "episodes_completed": 330,
+      "mean_episode_reward": 29.122,
+      "policy_loss": -0.0109,
+      "value_loss": 71.9389,
+      "entropy": 1.3431
     },
     {
       "update": 23,
-      "episodes_completed": 230,
-      "mean_episode_reward": 28.295,
-      "policy_loss": -0.0119,
-      "value_loss": 51.8002,
-      "entropy": 1.3239
+      "episodes_completed": 345,
+      "mean_episode_reward": 38.046,
+      "policy_loss": 0.0512,
+      "value_loss": 48.0079,
+      "entropy": 1.2837
     },
     {
       "update": 24,
-      "episodes_completed": 240,
-      "mean_episode_reward": 39.43,
-      "policy_loss": -0.0035,
-      "value_loss": 42.378,
-      "entropy": 1.3757
+      "episodes_completed": 360,
+      "mean_episode_reward": 37.126,
+      "policy_loss": 0.0176,
+      "value_loss": 51.3437,
+      "entropy": 1.3073
     },
     {
       "update": 25,
-      "episodes_completed": 250,
-      "mean_episode_reward": 35.435,
-      "policy_loss": -0.0014,
-      "value_loss": 48.1912,
-      "entropy": 1.3466
+      "episodes_completed": 375,
+      "mean_episode_reward": 38.47,
+      "policy_loss": 0.0137,
+      "value_loss": 46.5096,
+      "entropy": 1.3135
     },
     {
       "update": 26,
-      "episodes_completed": 260,
-      "mean_episode_reward": 30.73,
-      "policy_loss": -0.0007,
-      "value_loss": 34.9425,
-      "entropy": 1.3735
+      "episodes_completed": 390,
+      "mean_episode_reward": 36.327,
+      "policy_loss": 0.0218,
+      "value_loss": 47.32,
+      "entropy": 1.345
     },
     {
       "update": 27,
-      "episodes_completed": 270,
-      "mean_episode_reward": 28.142,
-      "policy_loss": -0.0118,
-      "value_loss": 77.1767,
-      "entropy": 1.3356
+      "episodes_completed": 405,
+      "mean_episode_reward": 38.388,
+      "policy_loss": 0.0447,
+      "value_loss": 47.6416,
+      "entropy": 1.3271
     },
     {
       "update": 28,
-      "episodes_completed": 280,
-      "mean_episode_reward": 31.951,
-      "policy_loss": 0.0015,
-      "value_loss": 38.6222,
-      "entropy": 1.4077
+      "episodes_completed": 420,
+      "mean_episode_reward": 33.728,
+      "policy_loss": 0.0253,
+      "value_loss": 48.6766,
+      "entropy": 1.3445
     },
     {
       "update": 29,
-      "episodes_completed": 290,
-      "mean_episode_reward": 28.977,
-      "policy_loss": 0.0005,
-      "value_loss": 72.4432,
-      "entropy": 1.3606
+      "episodes_completed": 435,
+      "mean_episode_reward": 38.869,
+      "policy_loss": 0.0341,
+      "value_loss": 54.7115,
+      "entropy": 1.2509
     },
     {
       "update": 30,
-      "episodes_completed": 300,
-      "mean_episode_reward": 36.201,
-      "policy_loss": -0.0061,
-      "value_loss": 38.9885,
-      "entropy": 1.4137
+      "episodes_completed": 450,
+      "mean_episode_reward": 38.559,
+      "policy_loss": -0.03,
+      "value_loss": 52.5376,
+      "entropy": 1.2847
     },
     {
       "update": 31,
-      "episodes_completed": 310,
-      "mean_episode_reward": 26.502,
-      "policy_loss": -0.001,
-      "value_loss": 37.0225,
-      "entropy": 1.3971
+      "episodes_completed": 465,
+      "mean_episode_reward": 35.513,
+      "policy_loss": 0.0368,
+      "value_loss": 64.606,
+      "entropy": 1.3385
     },
     {
       "update": 32,
-      "episodes_completed": 320,
-      "mean_episode_reward": 35.103,
-      "policy_loss": -0.0025,
-      "value_loss": 45.5985,
-      "entropy": 1.3997
+      "episodes_completed": 480,
+      "mean_episode_reward": 30.208,
+      "policy_loss": -0.0494,
+      "value_loss": 55.4817,
+      "entropy": 1.3805
     },
     {
       "update": 33,
-      "episodes_completed": 330,
-      "mean_episode_reward": 30.851,
-      "policy_loss": -0.0074,
-      "value_loss": 45.0173,
-      "entropy": 1.3593
+      "episodes_completed": 495,
+      "mean_episode_reward": 33.625,
+      "policy_loss": 0.0334,
+      "value_loss": 49.8963,
+      "entropy": 1.3365
     },
     {
       "update": 34,
-      "episodes_completed": 340,
-      "mean_episode_reward": 32.453,
-      "policy_loss": -0.0139,
-      "value_loss": 31.8108,
-      "entropy": 1.4209
+      "episodes_completed": 510,
+      "mean_episode_reward": 39.242,
+      "policy_loss": 0.0358,
+      "value_loss": 42.6659,
+      "entropy": 1.4178
     },
     {
       "update": 35,
-      "episodes_completed": 350,
-      "mean_episode_reward": 31.544,
-      "policy_loss": -0.0035,
-      "value_loss": 32.996,
-      "entropy": 1.3549
+      "episodes_completed": 525,
+      "mean_episode_reward": 32.229,
+      "policy_loss": 0.0273,
+      "value_loss": 42.5595,
+      "entropy": 1.4111
     },
     {
       "update": 36,
-      "episodes_completed": 360,
-      "mean_episode_reward": 38.477,
-      "policy_loss": -0.0006,
-      "value_loss": 42.427,
-      "entropy": 1.3187
+      "episodes_completed": 540,
+      "mean_episode_reward": 36.564,
+      "policy_loss": 0.0297,
+      "value_loss": 43.5337,
+      "entropy": 1.3736
     },
     {
       "update": 37,
-      "episodes_completed": 370,
-      "mean_episode_reward": 34.151,
-      "policy_loss": 0.0024,
-      "value_loss": 41.031,
-      "entropy": 1.2983
+      "episodes_completed": 555,
+      "mean_episode_reward": 36.569,
+      "policy_loss": -0.0212,
+      "value_loss": 46.1125,
+      "entropy": 1.3684
     },
     {
       "update": 38,
-      "episodes_completed": 380,
-      "mean_episode_reward": 37.326,
-      "policy_loss": 0.0048,
-      "value_loss": 42.7279,
-      "entropy": 1.334
+      "episodes_completed": 570,
+      "mean_episode_reward": 32.705,
+      "policy_loss": 0.0329,
+      "value_loss": 80.9752,
+      "entropy": 1.3393
     },
     {
       "update": 39,
-      "episodes_completed": 390,
-      "mean_episode_reward": 34.03,
-      "policy_loss": -0.0003,
-      "value_loss": 50.5494,
-      "entropy": 1.2901
+      "episodes_completed": 585,
+      "mean_episode_reward": 41.984,
+      "policy_loss": 0.0077,
+      "value_loss": 50.2935,
+      "entropy": 1.2496
     },
     {
       "update": 40,
-      "episodes_completed": 400,
-      "mean_episode_reward": 39.708,
-      "policy_loss": -0.0053,
-      "value_loss": 55.0903,
-      "entropy": 1.2695
+      "episodes_completed": 600,
+      "mean_episode_reward": 40.309,
+      "policy_loss": -0.0021,
+      "value_loss": 49.8465,
+      "entropy": 1.2766
     },
     {
       "update": 41,
-      "episodes_completed": 410,
-      "mean_episode_reward": 36.675,
-      "policy_loss": -0.0058,
-      "value_loss": 48.0608,
-      "entropy": 1.2706
+      "episodes_completed": 615,
+      "mean_episode_reward": 40.496,
+      "policy_loss": -0.071,
+      "value_loss": 50.3249,
+      "entropy": 1.2647
     },
     {
       "update": 42,
-      "episodes_completed": 420,
-      "mean_episode_reward": 33.485,
-      "policy_loss": -0.0108,
-      "value_loss": 60.7381,
-      "entropy": 1.1729
+      "episodes_completed": 630,
+      "mean_episode_reward": 39.279,
+      "policy_loss": -0.0425,
+      "value_loss": 66.4463,
+      "entropy": 1.252
     },
     {
       "update": 43,
-      "episodes_completed": 430,
-      "mean_episode_reward": 32.854,
-      "policy_loss": -0.0077,
-      "value_loss": 35.6472,
-      "entropy": 1.2088
+      "episodes_completed": 645,
+      "mean_episode_reward": 37.235,
+      "policy_loss": 0.0144,
+      "value_loss": 46.7809,
+      "entropy": 1.2549
     },
     {
       "update": 44,
-      "episodes_completed": 440,
-      "mean_episode_reward": 30.145,
-      "policy_loss": -0.0081,
-      "value_loss": 38.135,
-      "entropy": 1.2456
+      "episodes_completed": 660,
+      "mean_episode_reward": 31.645,
+      "policy_loss": -0.0118,
+      "value_loss": 45.2422,
+      "entropy": 1.2937
     },
     {
       "update": 45,
-      "episodes_completed": 450,
-      "mean_episode_reward": 35.864,
-      "policy_loss": -0.0089,
-      "value_loss": 46.8887,
-      "entropy": 1.125
+      "episodes_completed": 675,
+      "mean_episode_reward": 39.415,
+      "policy_loss": -0.0237,
+      "value_loss": 47.7708,
+      "entropy": 1.3013
     },
     {
       "update": 46,
-      "episodes_completed": 460,
-      "mean_episode_reward": 35.326,
-      "policy_loss": -0.0121,
-      "value_loss": 43.4591,
-      "entropy": 1.0697
+      "episodes_completed": 690,
+      "mean_episode_reward": 41.149,
+      "policy_loss": 0.0235,
+      "value_loss": 49.7596,
+      "entropy": 1.2781
     },
     {
       "update": 47,
-      "episodes_completed": 470,
-      "mean_episode_reward": 40.137,
-      "policy_loss": -0.0178,
-      "value_loss": 44.7899,
-      "entropy": 0.9247
+      "episodes_completed": 705,
+      "mean_episode_reward": 38.157,
+      "policy_loss": 0.0134,
+      "value_loss": 46.8704,
+      "entropy": 1.3389
     },
     {
       "update": 48,
-      "episodes_completed": 480,
-      "mean_episode_reward": 34.044,
-      "policy_loss": -0.0093,
-      "value_loss": 47.6071,
-      "entropy": 0.9126
+      "episodes_completed": 720,
+      "mean_episode_reward": 33.708,
+      "policy_loss": -0.0091,
+      "value_loss": 60.0896,
+      "entropy": 1.2679
     },
     {
       "update": 49,
-      "episodes_completed": 490,
-      "mean_episode_reward": 32.136,
-      "policy_loss": 0.0004,
-      "value_loss": 66.5688,
-      "entropy": 1.0342
+      "episodes_completed": 735,
+      "mean_episode_reward": 38.565,
+      "policy_loss": 0.0353,
+      "value_loss": 55.7601,
+      "entropy": 1.3095
     },
     {
       "update": 50,
-      "episodes_completed": 500,
-      "mean_episode_reward": 35.332,
-      "policy_loss": -0.0055,
-      "value_loss": 38.1266,
-      "entropy": 1.1128
+      "episodes_completed": 750,
+      "mean_episode_reward": 37.437,
+      "policy_loss": 0.0046,
+      "value_loss": 50.5072,
+      "entropy": 1.2651
     },
     {
       "update": 51,
-      "episodes_completed": 510,
-      "mean_episode_reward": 27.694,
-      "policy_loss": -0.0073,
-      "value_loss": 36.9264,
-      "entropy": 1.273
+      "episodes_completed": 765,
+      "mean_episode_reward": 30.618,
+      "policy_loss": -0.0055,
+      "value_loss": 45.0221,
+      "entropy": 1.3763
     },
     {
       "update": 52,
-      "episodes_completed": 520,
-      "mean_episode_reward": 34.111,
-      "policy_loss": -0.0037,
-      "value_loss": 34.9432,
-      "entropy": 1.2211
+      "episodes_completed": 780,
+      "mean_episode_reward": 40.492,
+      "policy_loss": 0.0034,
+      "value_loss": 46.0781,
+      "entropy": 1.3038
     },
     {
       "update": 53,
-      "episodes_completed": 530,
-      "mean_episode_reward": 30.245,
-      "policy_loss": -0.002,
-      "value_loss": 34.9727,
-      "entropy": 1.2305
+      "episodes_completed": 795,
+      "mean_episode_reward": 35.29,
+      "policy_loss": 0.0327,
+      "value_loss": 46.2756,
+      "entropy": 1.3833
     },
     {
       "update": 54,
-      "episodes_completed": 540,
-      "mean_episode_reward": 38.178,
-      "policy_loss": -0.0063,
-      "value_loss": 44.7168,
-      "entropy": 1.1898
+      "episodes_completed": 810,
+      "mean_episode_reward": 38.675,
+      "policy_loss": 0.0462,
+      "value_loss": 57.7123,
+      "entropy": 1.338
     },
     {
       "update": 55,
-      "episodes_completed": 550,
-      "mean_episode_reward": 38.84,
-      "policy_loss": -0.0119,
-      "value_loss": 46.8277,
-      "entropy": 1.0565
+      "episodes_completed": 825,
+      "mean_episode_reward": 39.066,
+      "policy_loss": -0.03,
+      "value_loss": 48.0533,
+      "entropy": 1.3149
     },
     {
       "update": 56,
-      "episodes_completed": 560,
-      "mean_episode_reward": 33.702,
-      "policy_loss": -0.005,
-      "value_loss": 56.3559,
-      "entropy": 1.1248
+      "episodes_completed": 840,
+      "mean_episode_reward": 35.198,
+      "policy_loss": 0.0422,
+      "value_loss": 59.0806,
+      "entropy": 1.2856
     },
     {
       "update": 57,
-      "episodes_completed": 570,
-      "mean_episode_reward": 26.591,
-      "policy_loss": -0.0031,
-      "value_loss": 43.2672,
-      "entropy": 1.2136
+      "episodes_completed": 855,
+      "mean_episode_reward": 34.078,
+      "policy_loss": -0.0085,
+      "value_loss": 42.7724,
+      "entropy": 1.3331
     },
     {
       "update": 58,
-      "episodes_completed": 580,
-      "mean_episode_reward": 31.815,
-      "policy_loss": -0.0026,
-      "value_loss": 52.7925,
-      "entropy": 0.9904
+      "episodes_completed": 870,
+      "mean_episode_reward": 38.196,
+      "policy_loss": -0.0817,
+      "value_loss": 54.4671,
+      "entropy": 1.263
     },
     {
       "update": 59,
-      "episodes_completed": 590,
-      "mean_episode_reward": 36.137,
-      "policy_loss": -0.0099,
-      "value_loss": 40.8014,
-      "entropy": 1.1511
+      "episodes_completed": 885,
+      "mean_episode_reward": 39.572,
+      "policy_loss": 0.0346,
+      "value_loss": 49.5254,
+      "entropy": 1.2798
     },
     {
       "update": 60,
-      "episodes_completed": 600,
-      "mean_episode_reward": 37.557,
-      "policy_loss": 0.003,
-      "value_loss": 47.0002,
-      "entropy": 1.0228
+      "episodes_completed": 900,
+      "mean_episode_reward": 38.826,
+      "policy_loss": 0.0636,
+      "value_loss": 53.8645,
+      "entropy": 1.2855
+    },
+    {
+      "update": 61,
+      "episodes_completed": 915,
+      "mean_episode_reward": 39.364,
+      "policy_loss": 0.0062,
+      "value_loss": 51.2668,
+      "entropy": 1.2154
+    },
+    {
+      "update": 62,
+      "episodes_completed": 930,
+      "mean_episode_reward": 36.472,
+      "policy_loss": -0.0293,
+      "value_loss": 45.1406,
+      "entropy": 1.2329
+    },
+    {
+      "update": 63,
+      "episodes_completed": 945,
+      "mean_episode_reward": 43.071,
+      "policy_loss": -0.039,
+      "value_loss": 57.9788,
+      "entropy": 1.014
+    },
+    {
+      "update": 64,
+      "episodes_completed": 960,
+      "mean_episode_reward": 37.431,
+      "policy_loss": 0.0523,
+      "value_loss": 47.1037,
+      "entropy": 1.1626
+    },
+    {
+      "update": 65,
+      "episodes_completed": 975,
+      "mean_episode_reward": 37.881,
+      "policy_loss": 0.0725,
+      "value_loss": 48.3305,
+      "entropy": 1.1774
+    },
+    {
+      "update": 66,
+      "episodes_completed": 990,
+      "mean_episode_reward": 37.126,
+      "policy_loss": -0.0012,
+      "value_loss": 58.9244,
+      "entropy": 1.1939
+    },
+    {
+      "update": 67,
+      "episodes_completed": 1005,
+      "mean_episode_reward": 39.361,
+      "policy_loss": 0.0151,
+      "value_loss": 42.9436,
+      "entropy": 1.1566
+    },
+    {
+      "update": 68,
+      "episodes_completed": 1020,
+      "mean_episode_reward": 33.836,
+      "policy_loss": -0.0574,
+      "value_loss": 51.9772,
+      "entropy": 1.1153
+    },
+    {
+      "update": 69,
+      "episodes_completed": 1035,
+      "mean_episode_reward": 36.073,
+      "policy_loss": 0.0433,
+      "value_loss": 55.5426,
+      "entropy": 1.145
+    },
+    {
+      "update": 70,
+      "episodes_completed": 1050,
+      "mean_episode_reward": 38.01,
+      "policy_loss": 0.0551,
+      "value_loss": 47.1635,
+      "entropy": 1.2455
+    },
+    {
+      "update": 71,
+      "episodes_completed": 1065,
+      "mean_episode_reward": 39.562,
+      "policy_loss": 0.0061,
+      "value_loss": 49.3735,
+      "entropy": 1.237
+    },
+    {
+      "update": 72,
+      "episodes_completed": 1080,
+      "mean_episode_reward": 40.087,
+      "policy_loss": 0.0193,
+      "value_loss": 51.7115,
+      "entropy": 1.2575
+    },
+    {
+      "update": 73,
+      "episodes_completed": 1095,
+      "mean_episode_reward": 40.506,
+      "policy_loss": 0.0315,
+      "value_loss": 49.8904,
+      "entropy": 1.2735
+    },
+    {
+      "update": 74,
+      "episodes_completed": 1110,
+      "mean_episode_reward": 39.636,
+      "policy_loss": -0.0593,
+      "value_loss": 48.7701,
+      "entropy": 1.2454
+    },
+    {
+      "update": 75,
+      "episodes_completed": 1125,
+      "mean_episode_reward": 39.994,
+      "policy_loss": -0.0499,
+      "value_loss": 47.5241,
+      "entropy": 1.2641
+    },
+    {
+      "update": 76,
+      "episodes_completed": 1140,
+      "mean_episode_reward": 39.229,
+      "policy_loss": -0.0187,
+      "value_loss": 49.5481,
+      "entropy": 1.3653
+    },
+    {
+      "update": 77,
+      "episodes_completed": 1155,
+      "mean_episode_reward": 42.458,
+      "policy_loss": -0.0048,
+      "value_loss": 49.0107,
+      "entropy": 1.1743
+    },
+    {
+      "update": 78,
+      "episodes_completed": 1170,
+      "mean_episode_reward": 34.26,
+      "policy_loss": 0.0547,
+      "value_loss": 51.7748,
+      "entropy": 1.2118
+    },
+    {
+      "update": 79,
+      "episodes_completed": 1185,
+      "mean_episode_reward": 42.109,
+      "policy_loss": -0.0222,
+      "value_loss": 53.091,
+      "entropy": 1.2327
+    },
+    {
+      "update": 80,
+      "episodes_completed": 1200,
+      "mean_episode_reward": 37.426,
+      "policy_loss": -0.0429,
+      "value_loss": 57.0031,
+      "entropy": 1.1825
     }
   ]
 }

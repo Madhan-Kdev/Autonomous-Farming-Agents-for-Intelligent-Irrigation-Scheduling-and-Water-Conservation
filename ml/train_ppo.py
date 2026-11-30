@@ -23,11 +23,11 @@ def main() -> None:
     metrics_path = os.path.join(ROOT_DIR, "ml", "ppo_training_metrics.json")
 
     config = PPOConfig(
-        total_episodes=600,
+        total_episodes=1200,
         max_steps_per_episode=30,
-        rollout_episodes=10,
+        rollout_episodes=15,
         learning_rate=1.5e-3,
-        ppo_epochs=4,
+        ppo_epochs=5,
         batch_size=64,
         seed=42,
     )

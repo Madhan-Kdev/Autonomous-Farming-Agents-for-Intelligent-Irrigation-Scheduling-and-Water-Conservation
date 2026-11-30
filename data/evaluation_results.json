@@ -36,13 +36,13 @@
     "days_per_episode": 30,
     "total_water_applied_mm": 148.0,
     "water_saving_vs_timer_pct": 1.33,
-    "mean_stress_index": 0.0219,
-    "stress_days": 0.6,
-    "irrigation_frequency": 26.2,
+    "mean_stress_index": 0.0205,
+    "stress_days": 0.8,
+    "irrigation_frequency": 25.8,
     "deep_percolation_mm": 0.0,
-    "crop_water_satisfaction_pct": 97.81,
-    "iwue_score": 66.13,
-    "total_reward": 43.848
+    "crop_water_satisfaction_pct": 97.95,
+    "iwue_score": 66.22,
+    "total_reward": 46.929
   },
   {
     "scenario": "Dry",
@@ -81,13 +81,13 @@
     "days_per_episode": 30,
     "total_water_applied_mm": 257.0,
     "water_saving_vs_timer_pct": -71.33,
-    "mean_stress_index": 0.0913,
-    "stress_days": 7.2,
+    "mean_stress_index": 0.0735,
+    "stress_days": 4.8,
     "irrigation_frequency": 30.0,
     "deep_percolation_mm": 0.0,
-    "crop_water_satisfaction_pct": 90.87,
-    "iwue_score": 35.36,
-    "total_reward": 33.96
+    "crop_water_satisfaction_pct": 92.65,
+    "iwue_score": 36.05,
+    "total_reward": 35.027
   },
   {
     "scenario": "Rainy",
@@ -124,15 +124,15 @@
     "strategy": "Proposed_PPO",
     "episodes": 5,
     "days_per_episode": 30,
-    "total_water_applied_mm": 4.0,
-    "water_saving_vs_timer_pct": 97.33,
+    "total_water_applied_mm": 0.0,
+    "water_saving_vs_timer_pct": 100.0,
     "mean_stress_index": 0.0,
     "stress_days": 0.0,
-    "irrigation_frequency": 0.8,
-    "deep_percolation_mm": 20.15,
+    "irrigation_frequency": 0.0,
+    "deep_percolation_mm": 17.45,
     "crop_water_satisfaction_pct": 100.0,
     "iwue_score": 1000.0,
-    "total_reward": 51.62
+    "total_reward": 53.02
   },
   {
     "scenario": "Drought",
@@ -169,14 +169,14 @@
     "strategy": "Proposed_PPO",
     "episodes": 5,
     "days_per_episode": 30,
-    "total_water_applied_mm": 355.0,
-    "water_saving_vs_timer_pct": -136.67,
-    "mean_stress_index": 0.2826,
-    "stress_days": 30.0,
+    "total_water_applied_mm": 361.0,
+    "water_saving_vs_timer_pct": -140.67,
+    "mean_stress_index": 0.1792,
+    "stress_days": 14.6,
     "irrigation_frequency": 30.0,
     "deep_percolation_mm": 0.0,
-    "crop_water_satisfaction_pct": 71.74,
-    "iwue_score": 20.21,
-    "total_reward": 14.643
+    "crop_water_satisfaction_pct": 82.08,
+    "iwue_score": 22.74,
+    "total_reward": 20.372
   }
 ]

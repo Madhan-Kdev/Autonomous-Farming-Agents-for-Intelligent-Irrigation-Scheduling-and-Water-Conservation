@@ -66,10 +66,22 @@ class ET0MLModel:
     def is_trained(self) -> bool:
         return self._is_trained
 
-    def train(self, n_samples: int = 1200, random_seed: int = 42) -> None:
+    def train(self, n_samples: int = 3500, random_seed: int = 42) -> None:
         """
         Generate diverse agricultural weather scenarios, compute analytical
         FAO-56 Penman-Monteith target values, and train the model pipeline.
+        """
+        self.train_and_evaluate(n_samples=n_samples, test_fraction=0.0, random_seed=random_seed)
+
+    def train_and_evaluate(
+        self,
+        n_samples: int = 3500,
+        test_fraction: float = 0.2,
+        random_seed: int = 42,
+    ) -> dict[str, float]:
+        """
+        Train on synthetic FAO-56 Penman-Monteith data and evaluate on a
+        held-out test split, returning real out-of-sample R², RMSE, and MAE.
         """
         logger.info("Training ET0 ML model on %d synthetic FAO-56 samples...", n_samples)
         rng = np.random.default_rng(random_seed)
@@ -108,7 +120,7 @@ class ET0MLModel:
             )
             y[idx] = calc.compute(inp)
 
-        # 3. Assemble feature matrix X
+        # 3. Assemble feature matrix X and perform 80/20 train/test split
         X = np.column_stack([
             t_max,
             t_min,
@@ -121,36 +133,45 @@ class ET0MLModel:
             doy,
         ])
 
+        split_idx = max(10, int(n_samples * (1.0 - test_fraction)))
+        X_train, X_test = X[:split_idx], X[split_idx:]
+        y_train, y_test = y[:split_idx], y[split_idx:]
+
         # 4. Train Scikit-Learn Pipeline
         self.pipeline = Pipeline([
             ("scaler", StandardScaler()),
             (
                 "regressor",
                 GradientBoostingRegressor(
-                    n_estimators=120,
-                    max_depth=4,
-                    learning_rate=0.08,
+                    n_estimators=220,
+                    max_depth=5,
+                    learning_rate=0.06,
                     subsample=0.9,
                     random_state=random_seed,
                 ),
             ),
         ])
 
-        self.pipeline.fit(X, y)
+        self.pipeline.fit(X_train, y_train)
         self._is_trained = True
 
-        # 5. Evaluate Performance Metrics
-        y_pred = self.pipeline.predict(X)
-        ss_res = float(np.sum((y - y_pred) ** 2))
-        ss_tot = float(np.sum((y - np.mean(y)) ** 2))
-        self.train_r2_score = round(1.0 - (ss_res / ss_tot), 4)
-        self.train_rmse = round(float(np.sqrt(np.mean((y - y_pred) ** 2))), 4)
+        # 5. Evaluate Performance Metrics on held-out test split
+        eval_X = X_test if len(X_test) > 0 else X_train
+        eval_y = y_test if len(y_test) > 0 else y_train
+        y_pred = self.pipeline.predict(eval_X)
+        ss_res = float(np.sum((eval_y - y_pred) ** 2))
+        ss_tot = float(np.sum((eval_y - np.mean(eval_y)) ** 2))
+        self.train_r2_score = round(1.0 - (ss_res / max(ss_tot, 1e-12)), 4)
+        self.train_rmse = round(float(np.sqrt(np.mean((eval_y - y_pred) ** 2))), 4)
+        mae = round(float(np.mean(np.abs(eval_y - y_pred))), 4)
 
         logger.info(
-            "ET0 ML Model training completed: R² = %.4f, RMSE = %.4f mm/day",
+            "ET0 ML Model training completed: held-out R² = %.4f, RMSE = %.4f mm/day, MAE = %.4f mm/day",
             self.train_r2_score,
             self.train_rmse,
+            mae,
         )
+        return {"r2": self.train_r2_score, "rmse": self.train_rmse, "mae": mae}
 
     def predict(self, weather_data: dict[str, Any], day_of_year: int = 180) -> tuple[float, float]:
         """

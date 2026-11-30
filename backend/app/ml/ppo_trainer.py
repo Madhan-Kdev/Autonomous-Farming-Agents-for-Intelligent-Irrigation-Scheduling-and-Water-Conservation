@@ -156,16 +156,16 @@ class MLPActorCritic:
 class PPOConfig:
     """Hyperparameters for PPO training."""
 
-    total_episodes: int = 600
+    total_episodes: int = 1200
     max_steps_per_episode: int = 30
-    rollout_episodes: int = 10
+    rollout_episodes: int = 15
     gamma: float = 0.99
     gae_lambda: float = 0.95
     clip_eps: float = 0.20
     vf_coef: float = 0.50
     ent_coef: float = 0.02
-    learning_rate: float = 1e-3
-    ppo_epochs: int = 4
+    learning_rate: float = 1.5e-3
+    ppo_epochs: int = 5
     batch_size: int = 64
     seed: int = 42
 
@@ -327,8 +327,17 @@ class PPOTrainer:
         update_logs: list[dict[str, Any]] = []
 
         num_updates = max(1, self.config.total_episodes // self.config.rollout_episodes)
+        best_eval_reward = float("-inf")
+        best_params = {k: v.copy() for k, v in self.model.params.items()}
+        initial_lr = self.config.learning_rate
+        initial_ent = self.config.ent_coef
 
         for update_idx in range(num_updates):
+            # Linear LR and entropy annealing for tighter late-stage convergence
+            progress = update_idx / max(1, num_updates)
+            self.optimizer.lr = max(2e-4, initial_lr * (1.0 - 0.85 * progress))
+            self.config.ent_coef = max(0.003, initial_ent * (1.0 - 0.85 * progress))
+
             buf_obs: list[np.ndarray] = []
             buf_act: list[int] = []
             buf_lp: list[float] = []
@@ -388,6 +397,18 @@ class PPOTrainer:
                 "mean_episode_reward": round(recent_r, 3),
                 **losses,
             })
+
+            if recent_r > best_eval_reward and update_idx >= max(1, num_updates // 3):
+                best_eval_reward = recent_r
+                best_params = {k: v.copy() for k, v in self.model.params.items()}
+
+        # Restore peak-performing checkpoint if training ran long enough
+        if best_eval_reward > float("-inf"):
+            self.model.params = {k: v.copy() for k, v in best_params.items()}
+
+        # Restore original config values
+        self.optimizer.lr = initial_lr
+        self.config.ent_coef = initial_ent
 
         # Evaluate trained policy vs random baseline
         eval_summary = self.evaluate_vs_random(n_episodes=30)
