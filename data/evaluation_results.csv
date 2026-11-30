@@ -1,0 +1,13 @@
+scenario,strategy,episodes,days_per_episode,total_water_applied_mm,water_saving_vs_timer_pct,mean_stress_index,stress_days,irrigation_frequency,deep_percolation_mm,crop_water_satisfaction_pct,iwue_score,total_reward
+Normal,Timer_Baseline,5,30,150.0,0.0,0.0012,0.0,10.0,0.0,99.88,66.58,7.426
+Normal,Threshold_Baseline,5,30,132.0,12.0,0.269,28.0,8.8,0.0,73.1,55.51,6.302
+Normal,Proposed_PPO,5,30,148.0,1.33,0.0219,0.6,26.2,0.0,97.81,66.13,43.848
+Dry,Timer_Baseline,5,30,150.0,0.0,0.8209,30.0,10.0,0.0,17.91,11.94,-76.254
+Dry,Threshold_Baseline,5,30,240.0,-60.0,0.3446,30.0,16.0,0.0,65.54,27.31,20.12
+Dry,Proposed_PPO,5,30,257.0,-71.33,0.0913,7.2,30.0,0.0,90.87,35.36,33.96
+Rainy,Timer_Baseline,5,30,150.0,0.0,0.0,0.0,10.0,148.67,100.0,66.67,-146.47
+Rainy,Threshold_Baseline,5,30,0.0,100.0,0.0,0.0,0.0,17.45,100.0,1000.0,53.02
+Rainy,Proposed_PPO,5,30,4.0,97.33,0.0,0.0,0.8,20.15,100.0,1000.0,51.62
+Drought,Timer_Baseline,5,30,150.0,0.0,0.99,30.0,10.0,0.0,1.0,0.67,-151.399
+Drought,Threshold_Baseline,5,30,345.0,-130.0,0.4215,30.0,23.0,0.0,57.85,16.77,7.109
+Drought,Proposed_PPO,5,30,355.0,-136.67,0.2826,30.0,30.0,0.0,71.74,20.21,14.643

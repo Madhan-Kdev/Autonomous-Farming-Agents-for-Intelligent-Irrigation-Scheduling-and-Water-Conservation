@@ -1,0 +1,9 @@
+scenario,strategy,days,total_water_mm,irrigation_events,mean_stress_index,deep_percolation_mm,total_reward
+Normal,Timer_Baseline,30,150.0,10,0.0,0.0,25.5
+Normal,Threshold_Baseline,30,135.0,9,0.2831,0.0,9.713
+Dry,Timer_Baseline,30,150.0,10,0.8211,0.0,-76.267
+Dry,Threshold_Baseline,30,240.0,16,0.3417,0.0,20.3
+Rainy,Timer_Baseline,30,150.0,10,0.0,174.59,-179.336
+Rainy,Threshold_Baseline,30,0.0,0,0.0,39.58,44.164
+Drought,Timer_Baseline,30,150.0,10,0.9898,0.0,-151.389
+Drought,Threshold_Baseline,30,345.0,23,0.4185,0.0,7.289

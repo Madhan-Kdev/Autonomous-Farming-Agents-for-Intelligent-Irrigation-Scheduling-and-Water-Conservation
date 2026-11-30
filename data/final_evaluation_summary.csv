@@ -1,0 +1,4 @@
+strategy,scenarios_evaluated,mean_water_applied_mm,mean_stress_index,mean_stress_days,mean_deep_percolation_mm,mean_crop_satisfaction_pct,mean_iwue_score,mean_episode_reward
+Timer_Baseline,4,150.0,0.453,15.0,37.17,54.7,36.46,-91.674
+Threshold_Baseline,4,179.25,0.2588,22.0,4.36,74.12,274.9,21.638
+Proposed_PPO,4,191.0,0.099,9.45,5.04,90.11,280.43,36.018

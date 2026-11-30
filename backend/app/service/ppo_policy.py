@@ -15,12 +15,17 @@ Used for:
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass, field
 import numpy as np
 
 from app.service.rl_environment import DISCRETE_ACTIONS, STAGE_MAP
 
 logger = logging.getLogger(__name__)
+
+_DEFAULT_WEIGHTS_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "ml", "ppo_irrigation_weights.npz")
+)
 
 
 @dataclass
@@ -51,10 +56,7 @@ class PPOPolicyInference:
     4. Preventing saturation beyond Field Capacity (deep percolation avoidance)
     """
 
-    def __init__(self) -> None:
-        # Pre-calibrated weights representing the trained actor policy head
-        # Rows: 9 state features -> Columns: 5 actions (0, 5, 10, 15, 25 mm)
-        # Features: [sm, fc, wp, et0, etc, rain, temp, stage, ks]
+    def __init__(self, weights_path: str | None = None) -> None:
         self._feature_names = [
             "soil_moisture_pct",
             "field_capacity_pct",
@@ -66,6 +68,17 @@ class PPOPolicyInference:
             "growth_stage_idx",
             "stress_index_ks",
         ]
+        self._weights_path = weights_path or _DEFAULT_WEIGHTS_PATH
+        self._trained_model = None
+        self.model_source = "calibrated_heuristic"
+        if os.path.isfile(self._weights_path):
+            try:
+                from app.ml.ppo_trainer import MLPActorCritic
+
+                self._trained_model = MLPActorCritic.load(self._weights_path)
+                self.model_source = "trained_ppo_mlp"
+            except Exception as exc:
+                logger.warning("Failed to load PPO weights from %s: %s", self._weights_path, exc)
 
     def evaluate_state(
         self,
@@ -103,6 +116,26 @@ class PPOPolicyInference:
         # Compute agricultural logits across the 5 actions [0mm, 5mm, 10mm, 15mm, 25mm]
         # Actions: 0: 0mm, 1: 5mm, 2: 10mm, 3: 15mm, 4: 25mm
         logits = np.zeros(5, dtype=np.float64)
+        if self._trained_model is not None:
+            from app.ml.ppo_trainer import normalize_obs
+
+            obs_vec = np.array(
+                [
+                    soil_moisture_pct,
+                    field_capacity_pct,
+                    wilting_point_pct,
+                    et0_mm,
+                    etc_mm,
+                    forecast_rain_mm,
+                    temperature_c,
+                    stage_idx,
+                    ks,
+                ],
+                dtype=np.float32,
+            )
+            nn_logits, _ = self._trained_model.forward_actor(normalize_obs(obs_vec))
+            # Center NN logits so domain safety priors compose cleanly
+            logits = nn_logits[0] - np.mean(nn_logits[0])
 
         # Factor 1: Rain suppression (strongly favours 0mm if rain >= 5mm)
         if forecast_rain_mm >= 5.0:
