@@ -1,6 +1,8 @@
 import axios from 'axios';
 import type {
   Farm,
+  Zone,
+  ZoneUpdateRequest,
   ManualIrrigationRequest,
   ManualIrrigationOut,
   SimulationAdvanceRequest,
@@ -39,6 +41,29 @@ export const fetchFarmDigitalTwin = async (farmId?: number): Promise<Farm | null
 export const fetchAllFarms = async (): Promise<Farm[]> => {
   const res = await axios.get<APIResponse<Farm[]>>('/api/v1/farms');
   return res.data.success ? res.data.data : [];
+};
+
+export const fetchSoilPresets = async (): Promise<Record<string, Record<string, number>>> => {
+  const res = await axios.get<APIResponse<Record<string, Record<string, number>>>>(
+    '/api/v1/farms/soil-presets'
+  );
+  return res.data.success ? res.data.data : {};
+};
+
+export const fetchCropNames = async (): Promise<string[]> => {
+  const res = await axios.get<APIResponse<Array<{ name: string }>>>('/api/v1/crops');
+  return res.data.success ? res.data.data.map((c) => c.name) : [];
+};
+
+export const updateZoneConfig = async (
+  zoneId: number,
+  req: ZoneUpdateRequest
+): Promise<Zone> => {
+  const res = await axios.patch<APIResponse<Zone>>(`/api/v1/farms/zones/${zoneId}`, req);
+  if (!res.data.success) {
+    throw new Error(res.data.error || res.data.message || 'Zone update failed');
+  }
+  return res.data.data;
 };
 
 export const applyManualIrrigation = async (

@@ -29,10 +29,18 @@ export interface Zone {
   is_active: boolean;
   min_irrigation_mm: number | null;
   max_irrigation_mm: number | null;
+  soil_type?: string | null;
   latest_soil_moisture_pct?: number | null;
   field_capacity_pct?: number | null;
   wilting_point_pct?: number | null;
   stress_index?: number | null;
+}
+
+export interface ZoneUpdateRequest {
+  name?: string;
+  crop_name?: string;
+  irrigation_method?: string;
+  soil_type?: string;
 }
 
 export interface ManualIrrigationRequest {

@@ -144,3 +144,39 @@ class TestAgentOrchestrationEndpoints:
         body = resp.json()
         assert body["success"] is True
         assert isinstance(body["data"], list)
+
+    def test_get_soil_presets(self, client):
+        resp = client.get("/api/v1/farms/soil-presets")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["success"] is True
+        assert "Sandy Loam" in body["data"]
+        assert "Clay Loam" in body["data"]
+
+    def test_patch_zone_updates_crop_and_soil_and_restores(self, client):
+        farms_resp = client.get("/api/v1/farms")
+        zones = farms_resp.json()["data"][0]["fields"][0]["zones"]
+        zone = zones[0]
+        orig_crop = zone["crop_name"]
+        orig_soil = zone.get("soil_type") or "Sandy Loam"
+        orig_method = zone.get("irrigation_method") or "drip"
+
+        # Update to Rice + Clay Loam + flood
+        patch_resp = client.patch(
+            f"/api/v1/farms/zones/{zone['id']}",
+            json={"crop_name": "Rice", "soil_type": "Clay Loam", "irrigation_method": "flood"},
+        )
+        assert patch_resp.status_code == 200
+        updated = patch_resp.json()["data"]
+        assert updated["crop_name"] == "Rice"
+        assert updated["soil_type"] == "Clay Loam"
+        assert updated["field_capacity_pct"] == 36.0
+        assert updated["wilting_point_pct"] == 18.0
+        assert updated["irrigation_method"] == "flood"
+
+        # Restore original values cleanly
+        restore_resp = client.patch(
+            f"/api/v1/farms/zones/{zone['id']}",
+            json={"crop_name": orig_crop, "soil_type": orig_soil, "irrigation_method": orig_method},
+        )
+        assert restore_resp.status_code == 200

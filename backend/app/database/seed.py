@@ -329,6 +329,112 @@ def seed_demo_farm(db) -> Farm:
     return farm
 
 
+ADDITIONAL_FARMS = [
+    {
+        "farm": {
+            "name": "Arid Cotton & Groundnut Estate",
+            "owner_name": "Aravind Patel",
+            "location_description": "Semi-arid simulated farm (Jodhpur region)",
+            "latitude": 26.2389,
+            "longitude": 73.0243,
+            "altitude_m": 231.0,
+            "total_area_ha": 8.0,
+            "notes": "Simulated semi-arid estate with Sandy soil.",
+        },
+        "field": {
+            "name": "West Dune Block",
+            "area_ha": 8.0,
+            "soil_type": "Sandy",
+            "latitude": 26.2389,
+            "longitude": 73.0243,
+            "notes": "Low water-holding capacity sandy field.",
+        },
+        "zones": [
+            {"name": "Zone-1 (Cotton Drip)", "zone_number": 1, "area_ha": 3.5, "irrigation_method": "drip", "max_irrigation_mm": 35.0, "min_irrigation_mm": 5.0, "is_active": True, "crop_name": "Cotton"},
+            {"name": "Zone-2 (Groundnut)", "zone_number": 2, "area_ha": 2.5, "irrigation_method": "sprinkler", "max_irrigation_mm": 40.0, "min_irrigation_mm": 5.0, "is_active": True, "crop_name": "Groundnut"},
+            {"name": "Zone-3 (Soybean)", "zone_number": 3, "area_ha": 2.0, "irrigation_method": "drip", "max_irrigation_mm": 35.0, "min_irrigation_mm": 5.0, "is_active": True, "crop_name": "Soybean"},
+        ],
+        "soil": {
+            "data_source": "simulated",
+            "volumetric_moisture_pct": 13.5,
+            "field_capacity_pct": 20.0,
+            "wilting_point_pct": 8.0,
+            "bulk_density_g_cm3": 1.60,
+            "ph": 7.6,
+            "organic_matter_pct": 0.6,
+            "sand_pct": 85.0,
+            "silt_pct": 10.0,
+            "clay_pct": 5.0,
+            "electrical_conductivity_ds_m": 0.6,
+            "depth_cm": 35.0,
+            "temperature_c": 34.0,
+            "notes": "Simulated Sandy soil — FAO-56 Table 19.",
+        },
+    },
+    {
+        "farm": {
+            "name": "Cauvery Delta Paddy & Veg Farm",
+            "owner_name": "Meenakshi Sundaram",
+            "location_description": "Humid alluvial simulated farm (Thanjavur region)",
+            "latitude": 10.7870,
+            "longitude": 79.1378,
+            "altitude_m": 59.0,
+            "total_area_ha": 6.0,
+            "notes": "Simulated high-retention Clay Loam delta farm.",
+        },
+        "field": {
+            "name": "Delta Alluvial Field",
+            "area_ha": 6.0,
+            "soil_type": "Clay Loam",
+            "latitude": 10.7870,
+            "longitude": 79.1378,
+            "notes": "High water-holding capacity clay loam field.",
+        },
+        "zones": [
+            {"name": "Zone-1 (Paddy Basin)", "zone_number": 1, "area_ha": 3.0, "irrigation_method": "flood", "max_irrigation_mm": 60.0, "min_irrigation_mm": 10.0, "is_active": True, "crop_name": "Rice"},
+            {"name": "Zone-2 (Sugarcane)", "zone_number": 2, "area_ha": 2.0, "irrigation_method": "furrow", "max_irrigation_mm": 50.0, "min_irrigation_mm": 10.0, "is_active": True, "crop_name": "Sugarcane"},
+            {"name": "Zone-3 (Potato Ridge)", "zone_number": 3, "area_ha": 1.0, "irrigation_method": "drip", "max_irrigation_mm": 30.0, "min_irrigation_mm": 5.0, "is_active": True, "crop_name": "Potato"},
+        ],
+        "soil": {
+            "data_source": "simulated",
+            "volumetric_moisture_pct": 29.0,
+            "field_capacity_pct": 36.0,
+            "wilting_point_pct": 18.0,
+            "bulk_density_g_cm3": 1.32,
+            "ph": 6.5,
+            "organic_matter_pct": 2.4,
+            "sand_pct": 28.0,
+            "silt_pct": 38.0,
+            "clay_pct": 34.0,
+            "electrical_conductivity_ds_m": 0.35,
+            "depth_cm": 30.0,
+            "temperature_c": 28.5,
+            "notes": "Simulated Clay Loam — FAO-56 Table 19.",
+        },
+    },
+]
+
+
+def seed_additional_farms(db) -> int:
+    """Seed additional diverse simulated farms idempotently."""
+    farm_repo = FarmRepository(db)
+    field_repo = FieldRepository(db)
+    zone_repo = ZoneRepository(db)
+    soil_repo = SoilProfileRepository(db)
+    created = 0
+    for bundle in ADDITIONAL_FARMS:
+        if farm_repo.get_by_name(bundle["farm"]["name"]):
+            continue
+        farm = farm_repo.create(**bundle["farm"])
+        field = field_repo.create(farm_id=farm.id, **bundle["field"])
+        for z_data in bundle["zones"]:
+            zone = zone_repo.create(field_id=field.id, **z_data)
+            soil_repo.create(zone_id=zone.id, **bundle["soil"])
+        created += 1
+        logger.info("  Created additional farm: %s (id=%d)", farm.name, farm.id)
+    return created
+
+
 def seed_demo_field(db, farm: Farm) -> Field:
     field_repo = FieldRepository(db)
     existing = field_repo.get_by_farm(farm.id)
@@ -378,6 +484,9 @@ def run_seed() -> None:
         logger.info("\n[4/4] Seeding demo zones + soil profiles...")
         zones = seed_demo_zones(db, field)
         logger.info("      %d zones ready.", len(zones))
+
+        extra = seed_additional_farms(db)
+        logger.info("      %d additional rich virtual farms created.", extra)
 
         db.commit()
 

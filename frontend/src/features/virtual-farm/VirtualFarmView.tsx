@@ -21,6 +21,10 @@ import {
   Sun,
   CloudRain,
   Zap,
+  Thermometer,
+  Wind,
+  Pause,
+  Pencil,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -51,6 +55,9 @@ import {
   batchAdvanceSimulation,
   fetchZoneIrrigationHistory,
   fetchZoneSoilHistory,
+  fetchSoilPresets,
+  fetchCropNames,
+  updateZoneConfig,
 } from './api';
 import { FAO56BreakdownModal } from './components/FAO56BreakdownModal';
 import { WaterConservationBoard } from './components/WaterConservationBoard';
@@ -73,6 +80,7 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
 
   // Manual Irrigation Modal State
   const [manualModalOpen, setManualModalOpen] = useState<boolean>(false);
+  const [irrigatingZoneIds, setIrrigatingZoneIds] = useState<number[]>([]);
   const [volumeMode, setVolumeMode] = useState<'mm' | 'liters'>('mm');
   const [irrigationDepthMm, setIrrigationDepthMm] = useState<number>(20.0);
   const [irrigationVolumeLiters, setIrrigationVolumeLiters] = useState<number>(200000);
@@ -84,6 +92,37 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
   const [forcedRainMm, setForcedRainMm] = useState<number>(0);
   const [lastSimulationStep, setLastSimulationStep] = useState<SimulationStepOut | null>(null);
 
+  // Live Weather Overlay HUD State
+  type WeatherPreset = 'clear' | 'heatwave' | 'monsoon' | 'windy' | 'frost';
+  const [weatherPreset, setWeatherPreset] = useState<WeatherPreset>('clear');
+  const [liveWeather, setLiveWeather] = useState({
+    tempC: 27.5,
+    humidityPct: 54,
+    windMs: 2.4,
+    rainMm: 0.0,
+    et0Mm: 4.5,
+  });
+
+  const applyWeatherPreset = (preset: WeatherPreset) => {
+    setWeatherPreset(preset);
+    if (preset === 'clear') {
+      setLiveWeather({ tempC: 27.5, humidityPct: 54, windMs: 2.4, rainMm: 0.0, et0Mm: 4.5 });
+      setForcedRainMm(0);
+    } else if (preset === 'heatwave') {
+      setLiveWeather({ tempC: 40.5, humidityPct: 22, windMs: 3.8, rainMm: 0.0, et0Mm: 8.9 });
+      setForcedRainMm(0);
+    } else if (preset === 'monsoon') {
+      setLiveWeather({ tempC: 23.0, humidityPct: 88, windMs: 4.2, rainMm: 25.0, et0Mm: 2.4 });
+      setForcedRainMm(25);
+    } else if (preset === 'windy') {
+      setLiveWeather({ tempC: 29.0, humidityPct: 40, windMs: 9.6, rainMm: 0.0, et0Mm: 6.8 });
+      setForcedRainMm(0);
+    } else if (preset === 'frost') {
+      setLiveWeather({ tempC: 1.5, humidityPct: 76, windMs: 1.8, rainMm: 0.0, et0Mm: 1.2 });
+      setForcedRainMm(0);
+    }
+  };
+
   // Batch Scenario Simulation State
   const [batchModalOpen, setBatchModalOpen] = useState<boolean>(false);
   const [batchDays, setBatchDays] = useState<number>(7);
@@ -91,6 +130,15 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
   const [batchRainMm, setBatchRainMm] = useState<number>(0);
   const [batchAutoRefillPct, setBatchAutoRefillPct] = useState<number>(18.0);
   const [lastBatchResult, setLastBatchResult] = useState<BatchAdvanceOut | null>(null);
+
+  // Zone Editor & AI Auto-Pilot State
+  const [editModalOpen, setEditModalOpen] = useState<boolean>(false);
+  const [editCrop, setEditCrop] = useState<string>('Wheat');
+  const [editSoilType, setEditSoilType] = useState<string>('Sandy Loam');
+  const [editMethod, setEditMethod] = useState<string>('drip');
+  const [soilPresets, setSoilPresets] = useState<Record<string, Record<string, number>>>({});
+  const [cropNames, setCropNames] = useState<string[]>([]);
+  const [autoPilotRunning, setAutoPilotRunning] = useState<boolean>(false);
 
   // FAO-56 Modal State
   const [et0ModalOpen, setEt0ModalOpen] = useState<boolean>(false);
@@ -103,7 +151,91 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
 
   useEffect(() => {
     loadFarms();
+    Promise.all([fetchSoilPresets(), fetchCropNames()])
+      .then(([presets, crops]) => {
+        setSoilPresets(presets);
+        setCropNames(crops);
+      })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!autoPilotRunning || !selectedFarm) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const step = await advanceSimulationDay({
+          farm_id: selectedFarm.id,
+          force_rain_mm: forcedRainMm > 0 ? forcedRainMm : undefined,
+        });
+        setLastSimulationStep(step);
+        setLiveWeather((prev) => ({
+          ...prev,
+          et0Mm: step.simulated_et0_mm ?? prev.et0Mm,
+          rainMm: step.simulated_rain_mm ?? prev.rainMm,
+        }));
+
+        const refreshed = await fetchFarmDigitalTwin(selectedFarm.id);
+        if (!refreshed) return;
+
+        // Autonomous AI check: irrigate zones dropping below MAD threshold if no heavy rain
+        const zonesToIrrigate = refreshed.fields
+          .flatMap((f) => f.zones)
+          .filter((z) => {
+            const sm = z.latest_soil_moisture_pct ?? 22;
+            const fc = z.field_capacity_pct ?? 30;
+            const wp = z.wilting_point_pct ?? 12;
+            const madThreshold = wp + 0.35 * (fc - wp);
+            return sm < madThreshold && (step.simulated_rain_mm ?? 0) < 5.0;
+          });
+
+        if (zonesToIrrigate.length > 0) {
+          triggerZoneAnimation(
+            zonesToIrrigate.map((z) => z.id),
+            2400
+          );
+          await Promise.all(
+            zonesToIrrigate.map((z) =>
+              applyManualIrrigation({
+                zone_id: z.id,
+                volume_mm: 15.0,
+                irrigation_method: z.irrigation_method || 'drip',
+              })
+            )
+          );
+          const postIrrigFarm = await fetchFarmDigitalTwin(selectedFarm.id);
+          if (postIrrigFarm) {
+            setSelectedFarm(postIrrigFarm);
+            if (selectedZone) {
+              const uz = postIrrigFarm.fields
+                .flatMap((f) => f.zones)
+                .find((z) => z.id === selectedZone.id);
+              if (uz) setSelectedZone(uz);
+            }
+          }
+          setStatusMessage(
+            `AI Auto-Pilot [${step.target_date}]: Auto-irrigated ${zonesToIrrigate
+              .map((z) => z.name)
+              .join(', ')} (15 mm) to prevent moisture stress.`
+          );
+        } else {
+          setSelectedFarm(refreshed);
+          if (selectedZone) {
+            const uz = refreshed.fields
+              .flatMap((f) => f.zones)
+              .find((z) => z.id === selectedZone.id);
+            if (uz) setSelectedZone(uz);
+          }
+          setStatusMessage(
+            `AI Auto-Pilot [${step.target_date}]: ET0=${step.simulated_et0_mm}mm, Rain=${step.simulated_rain_mm}mm — all zones optimal.`
+          );
+        }
+      } catch (err: any) {
+        setAutoPilotRunning(false);
+        setStatusMessage(`AI Auto-Pilot paused: ${err.message}`);
+      }
+    }, 2800);
+    return () => window.clearInterval(timer);
+  }, [autoPilotRunning, selectedFarm?.id, forcedRainMm, selectedZone?.id]);
 
   useEffect(() => {
     if (selectedZone) {
@@ -225,10 +357,55 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
       ? Number(((irrigationVolumeLiters / activeFlowRate) * 60).toFixed(1))
       : 0;
 
+  const triggerZoneAnimation = (zoneIds: number[], durationMs = 4500) => {
+    if (zoneIds.length === 0) return;
+    setIrrigatingZoneIds((prev) => Array.from(new Set([...prev, ...zoneIds])));
+    window.setTimeout(() => {
+      setIrrigatingZoneIds((prev) => prev.filter((id) => !zoneIds.includes(id)));
+    }, durationMs);
+  };
+
+  const openEditZoneModal = () => {
+    if (!selectedZone) return;
+    setEditCrop(selectedZone.crop_name || 'Wheat');
+    setEditSoilType(selectedZone.soil_type || 'Sandy Loam');
+    setEditMethod(selectedZone.irrigation_method || 'drip');
+    setEditModalOpen(true);
+  };
+
+  const handleSaveZoneEdit = async () => {
+    if (!selectedZone || !selectedFarm) return;
+    setActionLoading(true);
+    try {
+      await updateZoneConfig(selectedZone.id, {
+        crop_name: editCrop,
+        soil_type: editSoilType,
+        irrigation_method: editMethod,
+      });
+      setEditModalOpen(false);
+      setStatusMessage(
+        `Updated ${selectedZone.name}: Crop=${editCrop}, Soil=${editSoilType}, Method=${editMethod}.`
+      );
+      const updatedFarm = await fetchFarmDigitalTwin(selectedFarm.id);
+      if (updatedFarm) {
+        setSelectedFarm(updatedFarm);
+        const uz = updatedFarm.fields
+          .flatMap((f) => f.zones)
+          .find((z) => z.id === selectedZone.id);
+        if (uz) setSelectedZone(uz);
+      }
+    } catch (err: any) {
+      setStatusMessage(`Failed to update zone: ${err.message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleApplyManualIrrigation = async () => {
     if (!selectedZone) return;
     setActionLoading(true);
     setStatusMessage(`Applying manual irrigation to ${selectedZone.name}...`);
+    triggerZoneAnimation([selectedZone.id], 5000);
     try {
       const result = await applyManualIrrigation({
         zone_id: selectedZone.id,
@@ -272,6 +449,13 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
         });
       }
       setLastSimulationStep(latestStep);
+      if (latestStep) {
+        setLiveWeather((prev) => ({
+          ...prev,
+          et0Mm: latestStep?.simulated_et0_mm ?? prev.et0Mm,
+          rainMm: latestStep?.simulated_rain_mm ?? prev.rainMm,
+        }));
+      }
       setStatusMessage(
         `Virtual day advanced to ${latestStep?.target_date}. ET0: ${latestStep?.simulated_et0_mm} mm, Rain: ${latestStep?.simulated_rain_mm} mm.`
       );
@@ -427,6 +611,28 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
           </select>
 
           <button
+            onClick={() => setAutoPilotRunning((r) => !r)}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+              autoPilotRunning
+                ? 'bg-emerald-600 border-emerald-400 text-white shadow-lg shadow-emerald-950 animate-pulse'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-emerald-300'
+            }`}
+            title="Toggle Autonomous AI Day-by-Day Auto-Pilot Playback"
+          >
+            {autoPilotRunning ? (
+              <>
+                <Pause className="w-3.5 h-3.5 fill-white" />
+                <span>Pause Auto-Pilot</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 fill-emerald-300" />
+                <span>AI Auto-Pilot</span>
+              </>
+            )}
+          </button>
+
+          <button
             onClick={() => handleAdvanceDay(1)}
             disabled={actionLoading}
             className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-xl text-xs font-semibold transition disabled:opacity-50"
@@ -560,6 +766,53 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
             </div>
           </div>
 
+          {/* Live Weather Overlay HUD on Farm Canvas */}
+          <div className="mb-3 bg-slate-950/90 border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <span className="flex items-center gap-1.5 text-amber-300 font-semibold">
+                <Thermometer className="w-3.5 h-3.5 text-amber-400" />
+                {liveWeather.tempC.toFixed(1)}°C
+              </span>
+              <span className="flex items-center gap-1.5 text-sky-300 font-semibold">
+                <Droplets className="w-3.5 h-3.5 text-sky-400" />
+                RH {liveWeather.humidityPct}%
+              </span>
+              <span className="flex items-center gap-1.5 text-teal-300 font-semibold">
+                <Wind className="w-3.5 h-3.5 text-teal-400" />
+                {liveWeather.windMs.toFixed(1)} m/s
+              </span>
+              <span className="flex items-center gap-1.5 text-indigo-300 font-semibold">
+                <CloudRain className="w-3.5 h-3.5 text-indigo-400" />
+                Rain {liveWeather.rainMm.toFixed(1)} mm
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'clear', label: 'Clear' },
+                  { id: 'heatwave', label: 'Heatwave 40°C' },
+                  { id: 'monsoon', label: 'Monsoon 25mm' },
+                  { id: 'windy', label: 'High Wind' },
+                  { id: 'frost', label: 'Frost 1.5°C' },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyWeatherPreset(p.id)}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition cursor-pointer ${
+                    weatherPreset === p.id
+                      ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* SVG 2D Interactive Map */}
           <div className="relative w-full aspect-[16/10] bg-slate-950/80 rounded-xl border border-slate-800/80 p-4 flex items-center justify-center overflow-hidden">
             <svg
@@ -574,8 +827,24 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
                 width="560"
                 height="340"
                 rx="16"
-                fill="#0f172a"
-                stroke="#1e293b"
+                fill={
+                  weatherPreset === 'heatwave'
+                    ? '#1c120d'
+                    : weatherPreset === 'monsoon'
+                    ? '#0a1929'
+                    : weatherPreset === 'frost'
+                    ? '#0c1824'
+                    : '#0f172a'
+                }
+                stroke={
+                  weatherPreset === 'heatwave'
+                    ? '#92400e'
+                    : weatherPreset === 'monsoon'
+                    ? '#0284c7'
+                    : weatherPreset === 'frost'
+                    ? '#67e8f9'
+                    : '#1e293b'
+                }
                 strokeWidth="2"
                 strokeDasharray="4 4"
               />
@@ -584,16 +853,50 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
                 {selectedFarm?.total_area_ha || 5.0} ha)
               </text>
 
+              {/* Main Pump House & Distribution Header Pipe */}
+              <g>
+                <rect
+                  x="28"
+                  y="336"
+                  width="86"
+                  height="20"
+                  rx="5"
+                  fill={irrigatingZoneIds.length > 0 ? '#0c4a6e' : '#020617'}
+                  stroke={irrigatingZoneIds.length > 0 ? '#38bdf8' : '#334155'}
+                  strokeWidth="1.5"
+                />
+                <text
+                  x="71"
+                  y="349"
+                  textAnchor="middle"
+                  fill={irrigatingZoneIds.length > 0 ? '#7dd3fc' : '#64748b'}
+                  fontSize="8.5"
+                  fontWeight="700"
+                >
+                  {irrigatingZoneIds.length > 0 ? 'PUMP ACTIVE' : 'MAIN PUMP'}
+                </text>
+                <line
+                  x1="114"
+                  y1="346"
+                  x2="545"
+                  y2="346"
+                  stroke={irrigatingZoneIds.length > 0 ? '#0ea5e9' : '#1e293b'}
+                  strokeWidth="3"
+                  className={irrigatingZoneIds.length > 0 ? 'animate-water-flow' : ''}
+                />
+              </g>
+
               {/* Zones mapped side-by-side or in grid */}
               {allZones.map((zone, idx) => {
                 const status = getZoneStatus(zone);
                 const isSelected = selectedZone?.id === zone.id;
+                const isIrrigating = irrigatingZoneIds.includes(zone.id);
                 // Calculate position based on 3 zones
                 const total = allZones.length || 3;
                 const width = (560 - 30 * (total + 1)) / total;
                 const x = 30 + idx * (width + 30);
                 const y = 60;
-                const height = 280;
+                const height = 270;
 
                 return (
                   <g
@@ -604,6 +907,16 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
                     }}
                     className="cursor-pointer transition-transform duration-200"
                   >
+                    {/* Feeder pipe from main header into zone */}
+                    <line
+                      x1={x + width / 2}
+                      y1="346"
+                      x2={x + width / 2}
+                      y2={y + height}
+                      stroke={isIrrigating ? '#38bdf8' : '#1e293b'}
+                      strokeWidth={isIrrigating ? '3.5' : '2'}
+                      className={isIrrigating ? 'animate-water-flow' : ''}
+                    />
                     {/* Zone background rect */}
                     <rect
                       x={x}
@@ -659,14 +972,51 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
                       Area: <tspan fill="#f1f5f9">{zone.area_ha} ha</tspan> • {zone.irrigation_method || 'drip'}
                     </text>
 
+                    {/* Animated Water Ripples & Falling Drip Droplets when irrigating */}
+                    {isIrrigating && (
+                      <g pointerEvents="none">
+                        <circle
+                          cx={x + width / 2}
+                          cy={y + 145}
+                          r="40"
+                          fill="none"
+                          stroke="#38bdf8"
+                          className="animate-ripple-1"
+                        />
+                        <circle
+                          cx={x + width / 2}
+                          cy={y + 145}
+                          r="40"
+                          fill="none"
+                          stroke="#0ea5e9"
+                          className="animate-ripple-2"
+                        />
+                        <path
+                          d={`M ${x + width / 2 - 28} ${y + 100} l 3 6 a 3 3 0 1 1 -6 0 z`}
+                          fill="#38bdf8"
+                          className="animate-droplet-1"
+                        />
+                        <path
+                          d={`M ${x + width / 2} ${y + 92} l 3 6 a 3 3 0 1 1 -6 0 z`}
+                          fill="#7dd3fc"
+                          className="animate-droplet-2"
+                        />
+                        <path
+                          d={`M ${x + width / 2 + 28} ${y + 102} l 3 6 a 3 3 0 1 1 -6 0 z`}
+                          fill="#38bdf8"
+                          className="animate-droplet-3"
+                        />
+                      </g>
+                    )}
+
                     {/* Moisture Display Circular / Gauge Representation */}
                     <circle
                       cx={x + width / 2}
                       cy={y + 145}
                       r="40"
                       fill="#020617"
-                      stroke="#334155"
-                      strokeWidth="2"
+                      stroke={isIrrigating ? '#38bdf8' : '#334155'}
+                      strokeWidth={isIrrigating ? '2.5' : '2'}
                     />
                     <text
                       x={x + width / 2}
@@ -706,11 +1056,11 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
                       x={x + width / 2}
                       y={y + 220}
                       textAnchor="middle"
-                      className={status.colorClass}
+                      className={isIrrigating ? 'text-sky-300 fill-sky-300' : status.colorClass}
                       fontSize="10"
                       fontWeight="700"
                     >
-                      {status.label}
+                      {isIrrigating ? 'IRRIGATING...' : status.label}
                     </text>
 
                     {/* Selection Indicator Ring */}
@@ -783,19 +1133,31 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Crop: <span className="text-slate-200 font-semibold">{selectedZone.crop_name}</span> •{' '}
-                    {selectedZone.area_ha} Hectares{' '}
+                    Soil: <span className="text-amber-300 font-semibold">{selectedZone.soil_type || 'Sandy Loam'}</span> •{' '}
+                    {selectedZone.area_ha} ha{' '}
                     <button
                       type="button"
                       onClick={() => setEt0ModalOpen(true)}
                       className="text-amber-400 hover:text-amber-300 text-[10px] underline ml-1 font-medium cursor-pointer"
                     >
-                      (View ETc Breakdown)
+                      (View ETc)
                     </button>
                   </p>
                 </div>
 
-                <div className="p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
-                  <Gauge className="w-5 h-5 text-emerald-400" />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={openEditZoneModal}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
+                    title="Edit Zone Crop, Soil Texture & Irrigation Method"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Edit</span>
+                  </button>
+                  <div className="p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+                    <Gauge className="w-5 h-5 text-emerald-400" />
+                  </div>
                 </div>
               </div>
 
@@ -1612,6 +1974,107 @@ export const VirtualFarmView: React.FC<VirtualFarmViewProps> = ({
           farmId={selectedFarm.id}
           farmName={selectedFarm.name}
         />
+      )}
+
+      {/* Edit Zone Configuration Modal */}
+      {editModalOpen && selectedZone && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                  <Pencil className="w-4 h-4 text-sky-400" />
+                  <span>Edit Zone: {selectedZone.name}</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Customize crop, FAO-56 soil texture, and delivery method.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(false)}
+                className="text-slate-400 hover:text-slate-200 text-lg font-bold"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1.5">Crop Species</label>
+                <select
+                  value={editCrop}
+                  onChange={(e) => setEditCrop(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-sky-500"
+                >
+                  {(cropNames.length > 0
+                    ? cropNames
+                    : ['Wheat', 'Maize', 'Rice', 'Tomato', 'Cotton', 'Sugarcane', 'Soybean', 'Potato', 'Groundnut']
+                  ).map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1.5">
+                  Soil Texture (FAO-56 Table 19)
+                </label>
+                <select
+                  value={editSoilType}
+                  onChange={(e) => setEditSoilType(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-sky-500"
+                >
+                  {(Object.keys(soilPresets).length > 0
+                    ? Object.keys(soilPresets)
+                    : ['Sandy', 'Sandy Loam', 'Loam', 'Clay Loam', 'Clay']
+                  ).map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                      {soilPresets[st]
+                        ? ` (FC: ${soilPresets[st].field_capacity_pct}%, WP: ${soilPresets[st].wilting_point_pct}%)`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1.5">Irrigation Method</label>
+                <select
+                  value={editMethod}
+                  onChange={(e) => setEditMethod(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-sky-500"
+                >
+                  <option value="drip">Drip (η = 90%)</option>
+                  <option value="sprinkler">Sprinkler (η = 80%)</option>
+                  <option value="flood">Flood / Surface (η = 65%)</option>
+                  <option value="furrow">Furrow (η = 65%)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveZoneEdit}
+                disabled={actionLoading}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow-lg transition disabled:opacity-50"
+              >
+                {actionLoading ? 'Saving...' : 'Save Zone Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* FAO-56 Penman-Monteith Thermodynamic Breakdown Modal */}
