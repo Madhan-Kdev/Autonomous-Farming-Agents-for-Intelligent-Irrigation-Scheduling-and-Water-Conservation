@@ -208,6 +208,8 @@ class SoilWaterBalanceStep:
     etc_mm: float
     deep_percolation_mm: float
     root_depth_m: float
+    actual_etc_mm: float = 0.0
+    unmet_etc_mm: float = 0.0
 
 
 def step_soil_water_balance(
@@ -223,8 +225,9 @@ def step_soil_water_balance(
 ) -> SoilWaterBalanceStep:
     """
     Advance root-zone soil moisture by one step with strict mass conservation:
-        S_final = S_init + P_eff + I_net - ETc - DP
-    where any storage above Field Capacity drains as Deep Percolation (DP).
+        S_final = S_initial + P_eff + I_net - actual_ETc - DP
+    where any storage above Field Capacity drains as Deep Percolation (DP),
+    and extraction is bounded below by `min_moisture_floor_factor * theta_WP`.
     """
     fc = max(0.1, float(field_capacity_pct))
     wp = max(0.0, min(float(wilting_point_pct), fc - 0.1))
@@ -247,8 +250,11 @@ def step_soil_water_balance(
         deep_percolation_mm = 0.0
         theta_drained = theta_after_inflow
 
+    storage_before_etc_mm = 10.0 * theta_drained * zr
     theta_final = max(wp * min_moisture_floor_factor, theta_drained - etc / (10.0 * zr))
     final_storage_mm = 10.0 * theta_final * zr
+    actual_etc_mm = min(etc, max(0.0, storage_before_etc_mm - final_storage_mm))
+    unmet_etc_mm = max(0.0, etc - actual_etc_mm)
 
     return SoilWaterBalanceStep(
         initial_moisture_pct=theta_init,
@@ -263,5 +269,7 @@ def step_soil_water_balance(
         etc_mm=etc,
         deep_percolation_mm=deep_percolation_mm,
         root_depth_m=zr,
+        actual_etc_mm=actual_etc_mm,
+        unmet_etc_mm=unmet_etc_mm,
     )
 

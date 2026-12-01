@@ -74,6 +74,7 @@ def generate_evaluation_report(
             "mean_stress_days": round(float(np.mean([r["stress_days"] for r in s_rows])), 2),
             "mean_deep_percolation_mm": round(float(np.mean([r["deep_percolation_mm"] for r in s_rows])), 2),
             "mean_crop_satisfaction_pct": round(float(np.mean([r["crop_water_satisfaction_pct"] for r in s_rows])), 2),
+            # Dimensionless ETc-to-Applied-Water Demand Ratio (not yield-based irrigation water productivity)
             "mean_iwue_score": round(float(np.mean([r["iwue_score"] for r in s_rows])), 2),
             "mean_episode_reward": round(float(np.mean([r["total_reward"] for r in s_rows])), 3),
         })

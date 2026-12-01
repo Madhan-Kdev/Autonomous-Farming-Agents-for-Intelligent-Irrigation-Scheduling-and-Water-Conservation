@@ -272,6 +272,12 @@ class ET0MLModel:
                 f"Incompatible inference feature vector for {self.feature_schema_version}: "
                 f"expected {len(self.feature_names)}, got {x_in.shape[1]}"
             )
+        expected_pipeline_features = getattr(self.pipeline, "n_features_in_", None)
+        if expected_pipeline_features is not None and x_in.shape[1] != expected_pipeline_features:
+            raise ValueError(
+                f"Wrapper schema {self.feature_schema_version} ({len(self.feature_names)} features) "
+                f"disagrees with fitted pipeline n_features_in_={expected_pipeline_features}"
+            )
 
         pred_val = float(self.pipeline.predict(x_in)[0])
         pred_val = max(0.0, round(pred_val, 3))

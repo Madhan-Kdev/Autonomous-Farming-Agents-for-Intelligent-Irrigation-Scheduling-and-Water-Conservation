@@ -139,10 +139,10 @@ def compute_irrigation_demand_ratio(
     total_water_applied_mm: float,
 ) -> float:
     """
-    Compute dimensionless ETc-to-Irrigation-Applied ratio (ETc / I_applied).
+    Compute dimensionless ETc-to-Applied-Water Demand Ratio (ETc / I_applied).
 
     Note: Without measured crop yield (kg/ha), this is a hydrological demand
-    efficiency ratio (not yield-based Irrigation Water Productivity).
+    efficiency ratio (not yield-based irrigation water productivity).
     Returns 0.0 safely when zero irrigation water is applied.
     """
     if total_water_applied_mm <= 0.001 or total_etc_mm < 0.0:

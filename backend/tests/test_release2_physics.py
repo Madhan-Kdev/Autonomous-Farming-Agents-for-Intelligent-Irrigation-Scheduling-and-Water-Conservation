@@ -298,3 +298,130 @@ class TestET0FeatureSchemaCompatibility:
         )
         assert pred > 0.0
         assert 0.0 < conf <= 1.0
+
+
+# ================================================================== #
+# Release 2.1 Targeted Scientific Corrections
+# ================================================================== #
+
+
+class TestRelease21TargetedCorrections:
+    @pytest.mark.parametrize(
+        ("regime", "kwargs"),
+        [
+            (
+                "normal",
+                dict(
+                    initial_moisture_pct=22.0,
+                    field_capacity_pct=30.0,
+                    wilting_point_pct=12.0,
+                    root_depth_m=0.5,
+                    observed_rainfall_mm=0.0,
+                    gross_irrigation_mm=15.0,
+                    irrigation_method="drip",
+                    etc_mm=5.0,
+                ),
+            ),
+            (
+                "dry_floor",
+                dict(
+                    initial_moisture_pct=7.5,
+                    field_capacity_pct=30.0,
+                    wilting_point_pct=12.0,
+                    root_depth_m=0.5,
+                    observed_rainfall_mm=0.0,
+                    gross_irrigation_mm=0.0,
+                    irrigation_method="drip",
+                    etc_mm=10.0,
+                ),
+            ),
+            (
+                "saturated_init",
+                dict(
+                    initial_moisture_pct=32.0,
+                    field_capacity_pct=30.0,
+                    wilting_point_pct=12.0,
+                    root_depth_m=0.5,
+                    observed_rainfall_mm=0.0,
+                    gross_irrigation_mm=0.0,
+                    irrigation_method="drip",
+                    etc_mm=4.0,
+                ),
+            ),
+            (
+                "heavy_rainfall",
+                dict(
+                    initial_moisture_pct=26.0,
+                    field_capacity_pct=30.0,
+                    wilting_point_pct=12.0,
+                    root_depth_m=0.5,
+                    observed_rainfall_mm=60.0,
+                    gross_irrigation_mm=0.0,
+                    irrigation_method="drip",
+                    etc_mm=5.0,
+                ),
+            ),
+            (
+                "high_irrigation",
+                dict(
+                    initial_moisture_pct=26.0,
+                    field_capacity_pct=30.0,
+                    wilting_point_pct=12.0,
+                    root_depth_m=0.5,
+                    observed_rainfall_mm=0.0,
+                    gross_irrigation_mm=80.0,
+                    irrigation_method="flood",
+                    etc_mm=5.0,
+                ),
+            ),
+        ],
+    )
+    def test_mass_balance_reconciles_across_all_five_regimes(self, regime, kwargs):
+        wb = step_soil_water_balance(**kwargs)
+        reconciled = (
+            wb.initial_storage_mm
+            + wb.effective_rainfall_mm
+            + wb.net_irrigation_mm
+            - wb.actual_etc_mm
+            - wb.deep_percolation_mm
+        )
+        assert wb.final_storage_mm == pytest.approx(reconciled, abs=1e-6)
+        assert wb.final_storage_mm >= 0.0
+        assert 0.0 <= wb.actual_etc_mm <= wb.etc_mm + 1e-9
+        assert wb.unmet_etc_mm >= 0.0
+        assert wb.actual_etc_mm + wb.unmet_etc_mm == pytest.approx(wb.etc_mm, abs=1e-6)
+        if regime == "dry_floor":
+            assert wb.final_moisture_pct == pytest.approx(12.0 * 0.6, abs=1e-6)
+            assert wb.actual_etc_mm == pytest.approx(1.5, abs=1e-6)
+            assert wb.unmet_etc_mm == pytest.approx(8.5, abs=1e-6)
+
+    def test_et0_pipeline_feature_count_mismatch_raises(self):
+        m_v1 = ET0MLModel(use_geo_features=False)
+        m_v1.train_and_evaluate(n_samples=200, test_fraction=0.2, random_seed=42)
+
+        m_v2 = ET0MLModel(use_geo_features=True)
+        m_v2.pipeline = m_v1.pipeline
+        m_v2._is_trained = True
+
+        with pytest.raises(ValueError, match="n_features_in_=9"):
+            m_v2.predict(
+                {
+                    "temperature_max_c": 30.0,
+                    "temperature_min_c": 18.0,
+                    "humidity_mean_pct": 55.0,
+                    "wind_speed_m_s": 2.0,
+                    "solar_radiation_mj_m2": 20.0,
+                },
+                day_of_year=180,
+                latitude_deg=18.5,
+                altitude_m=200.0,
+            )
+
+    def test_demand_ratio_terminology_and_negative_inputs(self):
+        from app.api.v1.endpoints.analytics import ConservationSummary
+
+        desc = ConservationSummary.model_fields["iwue"].description or ""
+        assert "ETc-to-Applied-Water Demand Ratio" in desc
+        assert "not yield-based irrigation water productivity" in desc
+        assert compute_irrigation_demand_ratio(-5.0, 10.0) == 0.0
+        assert compute_irrigation_demand_ratio(50.0, -10.0) == 0.0

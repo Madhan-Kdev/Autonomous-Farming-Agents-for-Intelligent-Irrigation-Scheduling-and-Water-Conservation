@@ -15,8 +15,10 @@ Strategies:
 2. Threshold-Based Baseline (fixed 15 mm whenever SM < 18.0%)
 3. Proposed PPO Agent       (trained PPOPolicyInference neural + FAO-56 priors)
 
-Outputs structured metrics (Water Saving %, IWUE, Stress Index, Frequency,
-Deep Percolation, Crop Water Satisfaction %, Episode Reward) to CSV and JSON.
+Outputs structured metrics (Water Saving %, ETc-to-Applied-Water Demand Ratio
+[legacy field iwue_score; dimensionless, not yield-based irrigation water
+productivity], Stress Index, Frequency, Deep Percolation, Crop Water Satisfaction %,
+Episode Reward) to CSV and JSON.
 """
 
 from __future__ import annotations
@@ -114,6 +116,7 @@ class EvaluationRow:
     irrigation_frequency: float
     deep_percolation_mm: float
     crop_water_satisfaction_pct: float
+    # Dimensionless ETc-to-Applied-Water Demand Ratio (not yield-based irrigation water productivity)
     iwue_score: float
     total_reward: float
 
