@@ -162,3 +162,114 @@ def compute_soil_water_status(
         condition_label=condition_label,
     )
 
+
+# Standard irrigation application efficiencies (FAO-56 / ASABE)
+IRRIGATION_EFFICIENCIES: dict[str, float] = {
+    "drip": 0.90,
+    "sprinkler": 0.80,
+    "flood": 0.65,
+    "surface": 0.65,
+}
+
+
+def get_irrigation_efficiency(method: str | None) -> float:
+    """Return application efficiency eta in (0, 1] for an irrigation method."""
+    if not method:
+        return 0.85
+    return IRRIGATION_EFFICIENCIES.get(method.lower(), 0.85)
+
+
+def compute_effective_rainfall_mm(rainfall_mm: float) -> float:
+    """
+    Compute effective rainfall entering the root zone (mm/day).
+
+    Convention (documented FAO-56-aligned thresholded infiltration):
+    - Rain <= 5.0 mm/day is lost to canopy interception and surface evaporation (0.0 mm effective).
+    - Rain > 5.0 mm/day contributes 80% of the excess above 5.0 mm to root-zone storage.
+    """
+    if rainfall_mm <= 5.0:
+        return 0.0
+    return round((rainfall_mm - 5.0) * 0.80, 4)
+
+
+@dataclass
+class SoilWaterBalanceStep:
+    """Physically consistent single-step root-zone water mass balance."""
+
+    initial_moisture_pct: float
+    final_moisture_pct: float
+    initial_storage_mm: float
+    final_storage_mm: float
+    observed_rainfall_mm: float
+    effective_rainfall_mm: float
+    gross_irrigation_mm: float
+    irrigation_efficiency: float
+    net_irrigation_mm: float
+    etc_mm: float
+    deep_percolation_mm: float
+    root_depth_m: float
+    actual_etc_mm: float = 0.0
+    unmet_etc_mm: float = 0.0
+
+
+def step_soil_water_balance(
+    initial_moisture_pct: float,
+    field_capacity_pct: float,
+    wilting_point_pct: float,
+    root_depth_m: float,
+    observed_rainfall_mm: float = 0.0,
+    gross_irrigation_mm: float = 0.0,
+    irrigation_method: str | None = "drip",
+    etc_mm: float = 0.0,
+    min_moisture_floor_factor: float = 0.6,
+) -> SoilWaterBalanceStep:
+    """
+    Advance root-zone soil moisture by one step with strict mass conservation:
+        S_final = S_initial + P_eff + I_net - actual_ETc - DP
+    where any storage above Field Capacity drains as Deep Percolation (DP),
+    and extraction is bounded below by `min_moisture_floor_factor * theta_WP`.
+    """
+    fc = max(0.1, float(field_capacity_pct))
+    wp = max(0.0, min(float(wilting_point_pct), fc - 0.1))
+    zr = max(0.05, float(root_depth_m))
+    theta_init = max(0.0, float(initial_moisture_pct))
+    init_storage_mm = 10.0 * theta_init * zr
+
+    eff_rain = compute_effective_rainfall_mm(max(0.0, float(observed_rainfall_mm)))
+    eta = get_irrigation_efficiency(irrigation_method)
+    gross_irrig = max(0.0, float(gross_irrigation_mm))
+    net_irrig = gross_irrig * eta
+    etc = max(0.0, float(etc_mm))
+
+    # Inflow & drainage before/with ETc
+    theta_after_inflow = theta_init + (eff_rain + net_irrig) / (10.0 * zr)
+    if theta_after_inflow > fc:
+        deep_percolation_mm = (theta_after_inflow - fc) * 10.0 * zr
+        theta_drained = fc
+    else:
+        deep_percolation_mm = 0.0
+        theta_drained = theta_after_inflow
+
+    storage_before_etc_mm = 10.0 * theta_drained * zr
+    theta_final = max(wp * min_moisture_floor_factor, theta_drained - etc / (10.0 * zr))
+    final_storage_mm = 10.0 * theta_final * zr
+    actual_etc_mm = min(etc, max(0.0, storage_before_etc_mm - final_storage_mm))
+    unmet_etc_mm = max(0.0, etc - actual_etc_mm)
+
+    return SoilWaterBalanceStep(
+        initial_moisture_pct=theta_init,
+        final_moisture_pct=theta_final,
+        initial_storage_mm=init_storage_mm,
+        final_storage_mm=final_storage_mm,
+        observed_rainfall_mm=max(0.0, float(observed_rainfall_mm)),
+        effective_rainfall_mm=eff_rain,
+        gross_irrigation_mm=gross_irrig,
+        irrigation_efficiency=eta,
+        net_irrigation_mm=net_irrig,
+        etc_mm=etc,
+        deep_percolation_mm=deep_percolation_mm,
+        root_depth_m=zr,
+        actual_etc_mm=actual_etc_mm,
+        unmet_etc_mm=unmet_etc_mm,
+    )
+

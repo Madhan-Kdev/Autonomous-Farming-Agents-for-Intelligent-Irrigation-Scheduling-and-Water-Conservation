@@ -74,6 +74,7 @@ def generate_evaluation_report(
             "mean_stress_days": round(float(np.mean([r["stress_days"] for r in s_rows])), 2),
             "mean_deep_percolation_mm": round(float(np.mean([r["deep_percolation_mm"] for r in s_rows])), 2),
             "mean_crop_satisfaction_pct": round(float(np.mean([r["crop_water_satisfaction_pct"] for r in s_rows])), 2),
+            # Dimensionless ETc-to-Applied-Water Demand Ratio (not yield-based irrigation water productivity)
             "mean_iwue_score": round(float(np.mean([r["iwue_score"] for r in s_rows])), 2),
             "mean_episode_reward": round(float(np.mean([r["total_reward"] for r in s_rows])), 3),
         })
@@ -140,7 +141,7 @@ def generate_evaluation_report(
         "",
         "## 3. Cross-Scenario Strategy Summary (Averaged Across All 4 Scenarios)",
         "",
-        "| Strategy | Mean Water (mm) | Mean Stress ($K_s$) | Mean Stress Days | Deep Percolation (mm) | Crop Satisfaction (%) | Mean Reward |",
+        "| Strategy | Mean Water (mm) | Mean Stress Index ($1 - K_s$) | Mean Stress Days | Deep Percolation (mm) | Crop Satisfaction (%) | Mean Reward |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
 
@@ -157,7 +158,7 @@ def generate_evaluation_report(
         "",
         "## 4. Detailed 4-Scenario × 3-Strategy Experimental Matrix",
         "",
-        "| Scenario | Strategy | Water (mm) | Save vs Timer | Stress ($K_s$) | Stress Days | Freq | Percolation (mm) | Satisfaction (%) | Reward |",
+        "| Scenario | Strategy | Water (mm) | Save vs Timer | Stress Index ($1 - K_s$) | Stress Days | Freq | Percolation (mm) | Satisfaction (%) | Reward |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ])
 

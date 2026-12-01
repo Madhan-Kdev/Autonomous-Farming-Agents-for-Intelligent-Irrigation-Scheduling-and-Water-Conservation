@@ -35,7 +35,7 @@ from app.service.et0_calculator import ET0Inputs, FAO56PenmanMonteith
 
 logger = logging.getLogger(__name__)
 
-FEATURE_NAMES = [
+FEATURE_NAMES_V1 = [
     "temp_max_c",
     "temp_min_c",
     "temp_mean_c",
@@ -47,6 +47,10 @@ FEATURE_NAMES = [
     "day_of_year",
 ]
 
+FEATURE_NAMES = FEATURE_NAMES_V1 + ["latitude_deg", "altitude_m"]
+FEATURE_SCHEMA_VERSION_V1 = "v1_9features"
+FEATURE_SCHEMA_VERSION_V2 = "v2_11features"
+
 
 class ET0MLModel:
     """
@@ -56,8 +60,13 @@ class ET0MLModel:
     atmospheric radiation variables are difficult to compute.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, use_geo_features: bool = True) -> None:
         self.model_name = "GradientBoostingRegressor (scikit-learn)"
+        self.use_geo_features = use_geo_features
+        self.feature_names = list(FEATURE_NAMES if use_geo_features else FEATURE_NAMES_V1)
+        self.feature_schema_version = (
+            FEATURE_SCHEMA_VERSION_V2 if use_geo_features else FEATURE_SCHEMA_VERSION_V1
+        )
         self.pipeline: Pipeline | None = None
         self._is_trained = False
         self.train_r2_score: float = 0.0
@@ -121,7 +130,7 @@ class ET0MLModel:
             y[idx] = calc.compute(inp)
 
         # 3. Assemble feature matrix X and perform 80/20 train/test split
-        X = np.column_stack([
+        base_cols = [
             t_max,
             t_min,
             t_mean,
@@ -131,7 +140,15 @@ class ET0MLModel:
             solar,
             pressure,
             doy,
-        ])
+        ]
+        if self.use_geo_features:
+            base_cols.extend([lat_deg, altitude_m])
+        X = np.column_stack(base_cols)
+        if X.shape[1] != len(self.feature_names):
+            raise ValueError(
+                f"Feature schema mismatch for {self.feature_schema_version}: "
+                f"expected {len(self.feature_names)} columns, got {X.shape[1]}"
+            )
 
         split_idx = max(10, int(n_samples * (1.0 - test_fraction)))
         X_train, X_test = X[:split_idx], X[split_idx:]
@@ -173,7 +190,13 @@ class ET0MLModel:
         )
         return {"r2": self.train_r2_score, "rmse": self.train_rmse, "mae": mae}
 
-    def predict(self, weather_data: dict[str, Any], day_of_year: int = 180) -> tuple[float, float]:
+    def predict(
+        self,
+        weather_data: dict[str, Any],
+        day_of_year: int = 180,
+        latitude_deg: float | None = None,
+        altitude_m: float | None = None,
+    ) -> tuple[float, float]:
         """
         Predict ET0 from weather data dictionary.
 
@@ -227,19 +250,34 @@ class ET0MLModel:
 
         doy = day_of_year
 
-        x_in = np.array([
-            [
-                float(t_max),
-                float(t_min),
-                float(t_mean),
-                float(t_range),
-                float(rh_mean),
-                float(wind),
-                float(solar),
-                float(pressure),
-                float(doy),
-            ]
-        ])
+        row = [
+            float(t_max),
+            float(t_min),
+            float(t_mean),
+            float(t_range),
+            float(rh_mean),
+            float(wind),
+            float(solar),
+            float(pressure),
+            float(doy),
+        ]
+        if self.use_geo_features:
+            lat_val = latitude_deg if latitude_deg is not None else weather_data.get("latitude_deg", 25.0)
+            alt_val = altitude_m if altitude_m is not None else weather_data.get("altitude_m", 200.0)
+            row.extend([float(lat_val), float(alt_val)])
+
+        x_in = np.array([row])
+        if x_in.shape[1] != len(self.feature_names):
+            raise ValueError(
+                f"Incompatible inference feature vector for {self.feature_schema_version}: "
+                f"expected {len(self.feature_names)}, got {x_in.shape[1]}"
+            )
+        expected_pipeline_features = getattr(self.pipeline, "n_features_in_", None)
+        if expected_pipeline_features is not None and x_in.shape[1] != expected_pipeline_features:
+            raise ValueError(
+                f"Wrapper schema {self.feature_schema_version} ({len(self.feature_names)} features) "
+                f"disagrees with fitted pipeline n_features_in_={expected_pipeline_features}"
+            )
 
         pred_val = float(self.pipeline.predict(x_in)[0])
         pred_val = max(0.0, round(pred_val, 3))

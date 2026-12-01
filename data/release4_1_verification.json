@@ -1,0 +1,1083 @@
+{
+  "release": "Release 4.1 \u2014 Targeted Experimental Verification & Audit",
+  "verification_a_et0_leakage": {
+    "verification": "A_ET0_DATA_LEAKAGE_AUDIT",
+    "status": "VERIFIED",
+    "reference_target_note": "Targets are synthetic FAO-56 Penman-Monteith calculations, not independent physical observations.",
+    "hyperparameter_leakage_note": "Fixed hyperparameters (n_estimators=220, max_depth=5, lr=0.06, subsample=0.9) \u2014 no held-out tuning.",
+    "schemas": {
+      "v1_9features": {
+        "n_train": 2800,
+        "n_test": 700,
+        "index_overlap": 0,
+        "row_overlap": 0,
+        "scaler_fitted_n_samples": 2800,
+        "reproduced_metrics": {
+          "r2": 0.9872,
+          "rmse": 0.2298,
+          "mae": 0.1754,
+          "mbe": 0.0011
+        },
+        "et0_model_metrics": {
+          "r2": 0.9872,
+          "rmse": 0.2298,
+          "mae": 0.1754
+        },
+        "exact_match_with_et0_model": true,
+        "residual_quantiles": {
+          "p05": -0.3649,
+          "median": -0.0063,
+          "p95": 0.3779
+        }
+      },
+      "v2_11features": {
+        "n_train": 2800,
+        "n_test": 700,
+        "index_overlap": 0,
+        "row_overlap": 0,
+        "scaler_fitted_n_samples": 2800,
+        "reproduced_metrics": {
+          "r2": 0.9894,
+          "rmse": 0.2095,
+          "mae": 0.1608,
+          "mbe": 0.0012
+        },
+        "et0_model_metrics": {
+          "r2": 0.9894,
+          "rmse": 0.2095,
+          "mae": 0.1608
+        },
+        "exact_match_with_et0_model": true,
+        "residual_quantiles": {
+          "p05": -0.3571,
+          "median": 0.0017,
+          "p95": 0.3262
+        }
+      }
+    }
+  },
+  "verification_b_water_budget": {
+    "verification": "B_WATER_BUDGET_ENFORCEMENT",
+    "status": "DEFECT_DOCUMENTED",
+    "coordinator_trace": [
+      {
+        "execution_path": "FarmScheduleCoordinator.coordinate -> _apply_water_rationing",
+        "input_budget_liters": 50000.0,
+        "critical_demand_liters": 150000.0,
+        "high_demand_liters": 120000.0,
+        "medium_demand_liters": 100000.0,
+        "critical_allocated_liters": 50000.0,
+        "high_allocated_liters": 120000.0,
+        "medium_allocated_liters": 0.0,
+        "final_scheduled_volume_liters": 170000.0,
+        "budget_violation_liters": 120000.0,
+        "violates_budget": true
+      },
+      {
+        "execution_path": "FarmScheduleCoordinator.coordinate -> _apply_water_rationing",
+        "input_budget_liters": 100000.0,
+        "critical_demand_liters": 150000.0,
+        "high_demand_liters": 120000.0,
+        "medium_demand_liters": 100000.0,
+        "critical_allocated_liters": 100000.0,
+        "high_allocated_liters": 120000.0,
+        "medium_allocated_liters": 0.0,
+        "final_scheduled_volume_liters": 220000.0,
+        "budget_violation_liters": 120000.0,
+        "violates_budget": true
+      },
+      {
+        "execution_path": "FarmScheduleCoordinator.coordinate -> _apply_water_rationing",
+        "input_budget_liters": 150000.0,
+        "critical_demand_liters": 150000.0,
+        "high_demand_liters": 120000.0,
+        "medium_demand_liters": 100000.0,
+        "critical_allocated_liters": 150000.0,
+        "high_allocated_liters": 120000.0,
+        "medium_allocated_liters": 0.0,
+        "final_scheduled_volume_liters": 270000.0,
+        "budget_violation_liters": 120000.0,
+        "violates_budget": true
+      },
+      {
+        "execution_path": "FarmScheduleCoordinator.coordinate -> _apply_water_rationing",
+        "input_budget_liters": 200000.0,
+        "critical_demand_liters": 150000.0,
+        "high_demand_liters": 120000.0,
+        "medium_demand_liters": 100000.0,
+        "critical_allocated_liters": 150000.0,
+        "high_allocated_liters": 50000.0,
+        "medium_allocated_liters": 0.0,
+        "final_scheduled_volume_liters": 200000.0,
+        "budget_violation_liters": 0.0,
+        "violates_budget": false
+      },
+      {
+        "execution_path": "FarmScheduleCoordinator.coordinate -> _apply_water_rationing",
+        "input_budget_liters": 370000.0,
+        "critical_demand_liters": 150000.0,
+        "high_demand_liters": 120000.0,
+        "medium_demand_liters": 100000.0,
+        "critical_allocated_liters": 150000.0,
+        "high_allocated_liters": 120000.0,
+        "medium_allocated_liters": 100000.0,
+        "final_scheduled_volume_liters": 370000.0,
+        "budget_violation_liters": 0.0,
+        "violates_budget": false
+      }
+    ],
+    "langgraph_trace": {
+      "execution_path": "create_agent_workflow -> ZoneIrrigationAgent._run -> FarmScheduleCoordinator.coordinate",
+      "input_budget_liters": 100000.0,
+      "zone_priorities": {
+        "Zone-2 (Tomato Block)": "HIGH",
+        "Zone-1 (Wheat Block)": "HIGH",
+        "Zone-3 (Maize Block)": "HIGH"
+      },
+      "final_scheduled_volume_liters": 100000.0,
+      "violates_budget": false,
+      "why_langgraph_complied_while_coordinator_test_violated": "Both paths call the exact same FarmScheduleCoordinator._apply_water_rationing(). In the LangGraph farm run, all active zones had HIGH priority (0 CRITICAL zones), so remaining=100,000 L > 0 entered `if remaining > 0 and high:` and scaled HIGH down to 100,000 L. In the mixed-priority test, CRITICAL (150,000 L) exhausted `remaining` to 0.0, skipping `if remaining > 0 and high:` (no `elif high:` deferral branch exists) and leaving HIGH at 120,000 L."
+    }
+  },
+  "verification_c_cap_sensitivity": {
+    "verification": "C_CAP_AND_DUAL_BASELINE_SENSITIVITY",
+    "status": "VERIFIED",
+    "cap_order_finding": "max_irrigation_mm=35.0 is applied to Net Irrigation Requirement (NIR) inside evaluate_irrigation_decision() BEFORE dividing by application efficiency eta to obtain gross irrigation.",
+    "baselines": {
+      "non_saturated_baseline": {
+        "baseline": {
+          "sm": 19.5,
+          "fc": 30.0,
+          "wp": 12.0,
+          "zr": 0.25,
+          "p": 0.5,
+          "et0": 5.0,
+          "kc": 1.0,
+          "rain": 0.0,
+          "method": "drip",
+          "stage": "mid"
+        },
+        "base_point": {
+          "decision": "REQUIRED",
+          "uncapped_nir_mm": 26.248,
+          "capped_nir_mm": 26.2,
+          "gross_irrigation_mm": 29.11,
+          "actual_etc_mm": 5.0,
+          "unmet_etc_mm": 0.0,
+          "deep_percolation_mm": 0.0,
+          "final_storage_mm": 69.949
+        },
+        "sweeps": {
+          "et0_mm": [
+            {
+              "input_value": 2.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 2.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 72.949
+            },
+            {
+              "input_value": 4.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 4.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 70.949
+            },
+            {
+              "input_value": 6.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 6.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 68.949
+            },
+            {
+              "input_value": 8.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 8.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 66.949
+            },
+            {
+              "input_value": 10.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 10.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 64.949
+            }
+          ],
+          "kc": [
+            {
+              "input_value": 0.45,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 2.25,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 72.699
+            },
+            {
+              "input_value": 0.8,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 4.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 70.949
+            },
+            {
+              "input_value": 1.1,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.5,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.449
+            },
+            {
+              "input_value": 1.25,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 6.25,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 68.699
+            }
+          ],
+          "rain_mm": [
+            {
+              "input_value": 0.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": 2.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": 5.0,
+              "decision": "POSTPONED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 43.75
+            },
+            {
+              "input_value": 15.0,
+              "decision": "POSTPONED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 51.75
+            }
+          ],
+          "sm_pct": [
+            {
+              "input_value": 12.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 45.0,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 60.001
+            },
+            {
+              "input_value": 15.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 37.498,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 67.501
+            },
+            {
+              "input_value": 18.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 30.002,
+              "capped_nir_mm": 30.0,
+              "gross_irrigation_mm": 33.33,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.997
+            },
+            {
+              "input_value": 21.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 47.5
+            },
+            {
+              "input_value": 26.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 60.0
+            },
+            {
+              "input_value": 31.5,
+              "decision": "POSTPONED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 3.75,
+              "final_storage_mm": 70.0
+            }
+          ],
+          "fc_pct": [
+            {
+              "input_value": 22.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 43.75
+            },
+            {
+              "input_value": 26.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 43.75
+            },
+            {
+              "input_value": 30.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": 36.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 41.25,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 78.751
+            }
+          ],
+          "wp_pct": [
+            {
+              "input_value": 8.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 43.75
+            },
+            {
+              "input_value": 12.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": 16.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.25,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            }
+          ],
+          "zr_m": [
+            {
+              "input_value": 0.25,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": 0.4,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 41.998,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 108.001
+            },
+            {
+              "input_value": 0.6,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 62.996,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 147.001
+            },
+            {
+              "input_value": 0.9,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 94.495,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 205.501
+            }
+          ],
+          "method": [
+            {
+              "input_value": "drip",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": "sprinkler",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 32.75,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.95
+            },
+            {
+              "input_value": "flood",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 40.31,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.952
+            }
+          ],
+          "stage": [
+            {
+              "input_value": "initial",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": "development",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": "mid",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            },
+            {
+              "input_value": "late",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 26.248,
+              "capped_nir_mm": 26.2,
+              "gross_irrigation_mm": 29.11,
+              "actual_etc_mm": 5.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 69.949
+            }
+          ]
+        }
+      },
+      "saturated_baseline": {
+        "baseline": {
+          "sm": 17.5,
+          "fc": 30.0,
+          "wp": 12.0,
+          "zr": 0.6,
+          "p": 0.5,
+          "et0": 5.5,
+          "kc": 1.1,
+          "rain": 0.0,
+          "method": "drip",
+          "stage": "mid"
+        },
+        "base_point": {
+          "decision": "REQUIRED",
+          "uncapped_nir_mm": 74.995,
+          "capped_nir_mm": 35.0,
+          "gross_irrigation_mm": 38.89,
+          "actual_etc_mm": 6.05,
+          "unmet_etc_mm": 0.0,
+          "deep_percolation_mm": 0.0,
+          "final_storage_mm": 133.951
+        },
+        "sweeps": {
+          "et0_mm": [
+            {
+              "input_value": 2.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 2.2,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 137.801
+            },
+            {
+              "input_value": 4.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 4.4,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 135.601
+            },
+            {
+              "input_value": 6.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.6,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.401
+            },
+            {
+              "input_value": 8.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 8.8,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 131.201
+            },
+            {
+              "input_value": 10.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 11.0,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 129.001
+            }
+          ],
+          "kc": [
+            {
+              "input_value": 0.45,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 2.475,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 137.526
+            },
+            {
+              "input_value": 0.8,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 4.4,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 135.601
+            },
+            {
+              "input_value": 1.1,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 1.25,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.875,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.126
+            }
+          ],
+          "rain_mm": [
+            {
+              "input_value": 0.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 2.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 5.0,
+              "decision": "POSTPONED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 98.95
+            },
+            {
+              "input_value": 15.0,
+              "decision": "POSTPONED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 106.95
+            }
+          ],
+          "sm_pct": [
+            {
+              "input_value": 12.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 108.0,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 100.951
+            },
+            {
+              "input_value": 15.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 89.996,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 118.951
+            },
+            {
+              "input_value": 18.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 72.004,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 136.951
+            },
+            {
+              "input_value": 21.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 119.95
+            },
+            {
+              "input_value": 26.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 149.95
+            },
+            {
+              "input_value": 31.5,
+              "decision": "POSTPONED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 9.0,
+              "final_storage_mm": 173.95
+            }
+          ],
+          "fc_pct": [
+            {
+              "input_value": 22.0,
+              "decision": "NOT_REQUIRED",
+              "uncapped_nir_mm": 0.0,
+              "capped_nir_mm": 0.0,
+              "gross_irrigation_mm": 0.0,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 98.95
+            },
+            {
+              "input_value": 26.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 50.996,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 30.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 36.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 110.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            }
+          ],
+          "wp_pct": [
+            {
+              "input_value": 8.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 75.002,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 12.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 16.0,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 75.004,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            }
+          ],
+          "zr_m": [
+            {
+              "input_value": 0.25,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 31.248,
+              "capped_nir_mm": 31.2,
+              "gross_irrigation_mm": 34.67,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 68.903
+            },
+            {
+              "input_value": 0.4,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 49.997,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 98.951
+            },
+            {
+              "input_value": 0.6,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": 0.9,
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 112.493,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 186.451
+            }
+          ],
+          "method": [
+            {
+              "input_value": "drip",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": "sprinkler",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 43.75,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.95
+            },
+            {
+              "input_value": "flood",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 53.85,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.953
+            }
+          ],
+          "stage": [
+            {
+              "input_value": "initial",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": "development",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": "mid",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            },
+            {
+              "input_value": "late",
+              "decision": "REQUIRED",
+              "uncapped_nir_mm": 74.995,
+              "capped_nir_mm": 35.0,
+              "gross_irrigation_mm": 38.89,
+              "actual_etc_mm": 6.05,
+              "unmet_etc_mm": 0.0,
+              "deep_percolation_mm": 0.0,
+              "final_storage_mm": 133.951
+            }
+          ]
+        }
+      }
+    }
+  },
+  "verification_d_multizone_isolation": {
+    "status": "VERIFIED",
+    "z1_baseline_mm": 38.89,
+    "z1_perturbed_mm": 0.0,
+    "z2_invariant": true,
+    "z3_invariant": true,
+    "sum_zone_liters": 1434050.0,
+    "reported_farm_liters": 1434050.0,
+    "aggregation_exact_match": true,
+    "unique_zone_ids": true
+  },
+  "verification_e_coordinator_comparison": {
+    "status": "VERIFIED",
+    "temporal_coordination_and_flow": {
+      "uncoordinated_concurrent_flow_l_h": 60000.0,
+      "coordinated_max_concurrent_flow_l_h": 30000.0,
+      "pump_capacity_l_h": 50000.0,
+      "conflicts_resolved": 1
+    },
+    "total_water_allocation": {
+      "uncoordinated_requested_liters": 540000.0,
+      "coordinated_allocated_liters": 350000.0,
+      "water_budget_liters": 350000.0
+    },
+    "demand_satisfaction": {
+      "total_requested_liters": 540000.0,
+      "total_delivered_liters": 350000.0,
+      "unmet_demand_liters": 190000.0,
+      "demand_satisfaction_pct": 64.81,
+      "interpretation": "Lower coordinated volume (350,000 L vs 540,000 L) is constrained rationing under a 350,000 L budget, leaving 190,000 L unmet HIGH-priority demand rather than free water savings."
+    }
+  }
+}

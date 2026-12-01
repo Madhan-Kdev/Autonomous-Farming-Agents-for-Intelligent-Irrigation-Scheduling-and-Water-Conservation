@@ -17,10 +17,11 @@ Metric definitions
                                   water requirement (ETc) over the window.
 - total_precipitation_mm        : Sum of precipitation_on_day_mm — observed or
                                   simulated rainfall captured in records.
-- irrigation_water_use_efficiency (IWUE) : ETc / applied_water.  A value of 1.0
-                                  means every mm applied met exactly one mm of
-                                  crop demand.  Values > 1 indicate rain assisted;
-                                  values < 1 indicate over-irrigation.
+- iwue (ETc-to-Applied-Water Demand Ratio) : Dimensionless ETc / applied_water
+                                  ratio (not yield-based irrigation water productivity).
+                                  A value of 1.0 means every mm applied matched one mm
+                                  of crop ETc demand. Values > 1 indicate rain assisted;
+                                  values < 1 indicate over-irrigation; 0.0 if no water applied.
 - conventional_water_applied_mm : Model of a fixed-interval conventional system
                                   that irrigates at a configurable fixed depth
                                   (default 6 mm/day) every day regardless of
@@ -52,6 +53,7 @@ from app.api.dependencies import get_db
 from app.models.irrigation import IrrigationRecord
 from app.models.farm import Farm
 from app.schemas.common import APIResponse
+from app.service.water_optimization_engine import compute_irrigation_demand_ratio
 
 logger = logging.getLogger(__name__)
 
@@ -113,12 +115,13 @@ class ConservationSummary(BaseModel):
     decisions_not_required: int
     decisions_manual: int
 
-    # Efficiency
+    # Hydrological Demand Ratio (legacy field name `iwue` preserved for API compatibility)
     iwue: float = Field(
         ...,
         description=(
-            "Irrigation Water Use Efficiency = ETc / water_applied. "
-            "Values > 1 indicate rain assisted; < 1 indicate over-irrigation."
+            "Dimensionless ETc-to-Applied-Water Demand Ratio = ETc / water_applied "
+            "(not yield-based irrigation water productivity). "
+            "Values > 1 indicate rain assisted; < 1 indicate over-irrigation; 0.0 if no water applied."
         ),
     )
     average_confidence: float = Field(
@@ -186,7 +189,8 @@ def _total_farm_area_ha(farm: Farm) -> float:
     summary="Water Conservation Summary Board",
     description=(
         "Aggregates irrigation records for a farm over a rolling window and returns "
-        "water-use metrics, Irrigation Water Use Efficiency (IWUE), and an estimated "
+        "water-use metrics, the dimensionless ETc-to-Applied-Water Demand Ratio "
+        "(legacy field `iwue`; not yield-based irrigation water productivity), and an estimated "
         "comparison against a conventional fixed-interval irrigation baseline. "
         "All savings figures are model-based estimates."
     ),
@@ -332,11 +336,8 @@ def get_conservation_summary(
         raw_saved_mm = 0.0
         water_saved_pct = 0.0
 
-    # IWUE = ETc / water_applied; guard zero division
-    if total_applied_mm > 0.001:
-        iwue = round(total_etc_mm / total_applied_mm, 3)
-    else:
-        iwue = 0.0
+    # Hydrological ETc-to-Irrigation Demand Ratio (ETc / water_applied; 0.0 if no water applied)
+    iwue = compute_irrigation_demand_ratio(total_etc_mm, total_applied_mm)
 
     # Volume in liters (mm × area_ha × 10,000)
     applied_liters = total_applied_mm * total_area_ha * 10_000

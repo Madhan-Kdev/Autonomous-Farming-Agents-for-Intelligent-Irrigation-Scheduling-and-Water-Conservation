@@ -42,21 +42,20 @@ class PPOEvaluationResult:
     water_saving_bias: float
     rationale: str
     feature_contributions: dict[str, float] = field(default_factory=dict)
+    policy_mode: str = "hybrid_ppo"
 
 
 class PPOPolicyInference:
     """
     Calibrated PPO Actor-Critic Policy for Agricultural Irrigation.
 
-    The policy architecture models a 2-layer MLP (Actor: 9 -> 64 -> 32 -> 5)
-    calibrated on the Gymnasium Agricultural Environment to balance:
-    1. Avoiding root-zone depletion beyond RAW (preventing crop stress)
-    2. Minimizing water applied (promoting conservation)
-    3. Avoiding irrigation when rain is imminent (preventing waste)
-    4. Preventing saturation beyond Field Capacity (deep percolation avoidance)
+    Supports two explicit evaluation modes:
+    - ``use_expert_priors=False`` (Pure PPO): raw trained MLP actor logits only.
+    - ``use_expert_priors=True`` (Hybrid PPO, default): trained MLP actor logits
+      combined with FAO-56 domain safety priors.
     """
 
-    def __init__(self, weights_path: str | None = None) -> None:
+    def __init__(self, weights_path: str | None = None, use_expert_priors: bool = True) -> None:
         self._feature_names = [
             "soil_moisture_pct",
             "field_capacity_pct",
@@ -69,6 +68,7 @@ class PPOPolicyInference:
             "stress_index_ks",
         ]
         self._weights_path = weights_path or _DEFAULT_WEIGHTS_PATH
+        self.use_expert_priors = use_expert_priors
         self._trained_model = None
         self.model_source = "calibrated_heuristic"
         if os.path.isfile(self._weights_path):
@@ -76,7 +76,7 @@ class PPOPolicyInference:
                 from app.ml.ppo_trainer import MLPActorCritic
 
                 self._trained_model = MLPActorCritic.load(self._weights_path)
-                self.model_source = "trained_ppo_mlp"
+                self.model_source = "trained_ppo_mlp" if use_expert_priors else "pure_ppo_mlp"
             except Exception as exc:
                 logger.warning("Failed to load PPO weights from %s: %s", self._weights_path, exc)
 
@@ -91,6 +91,7 @@ class PPOPolicyInference:
         temperature_c: float,
         growth_stage: str = "mid",
         stress_index: float | None = None,
+        use_expert_priors: bool | None = None,
     ) -> PPOEvaluationResult:
         """
         Evaluate agricultural conditions and return the PPO policy decision.
@@ -113,9 +114,17 @@ class PPOPolicyInference:
         else:
             ks = float(stress_index)
 
+        apply_priors = self.use_expert_priors if use_expert_priors is None else use_expert_priors
+        if not apply_priors and self._trained_model is None:
+            raise RuntimeError(
+                f"Pure PPO evaluation requires trained weights at {self._weights_path}, "
+                "but no trained model was loaded."
+            )
+
         # Compute agricultural logits across the 5 actions [0mm, 5mm, 10mm, 15mm, 25mm]
         # Actions: 0: 0mm, 1: 5mm, 2: 10mm, 3: 15mm, 4: 25mm
         logits = np.zeros(5, dtype=np.float64)
+        critic_value: float | None = None
         if self._trained_model is not None:
             from app.ml.ppo_trainer import normalize_obs
 
@@ -133,69 +142,77 @@ class PPOPolicyInference:
                 ],
                 dtype=np.float32,
             )
-            nn_logits, _ = self._trained_model.forward_actor(normalize_obs(obs_vec))
-            # Center NN logits so domain safety priors compose cleanly
-            logits = nn_logits[0] - np.mean(nn_logits[0])
-
-        # Factor 1: Rain suppression (strongly favours 0mm if rain >= 3mm)
-        if forecast_rain_mm >= 3.0:
-            rain_factor = min(forecast_rain_mm / 8.0, 4.0)
-            logits[0] += 3.5 * rain_factor
-            logits[1] -= 1.2 * rain_factor
-            logits[2] -= 2.5 * rain_factor
-            logits[3] -= 4.0 * rain_factor
-            logits[4] -= 6.0 * rain_factor
-
-        # Factor 2: Moisture deficit & stress
-        # If soil is well-watered (depletion < raw and ks == 0)
-        if ks <= 0.05 and forecast_rain_mm < 3.0:
-            # Low need for irrigation
-            if depletion < 0.70 * raw:
-                logits[0] += 3.5  # Safe no-irrigation
-                logits[1] += 0.3
-                logits[2] -= 1.8
-                logits[3] -= 3.5
-                logits[4] -= 5.0
+            norm_x = normalize_obs(obs_vec)
+            nn_logits, _ = self._trained_model.forward_actor(norm_x)
+            if apply_priors:
+                # Center NN logits so domain safety priors compose cleanly
+                logits = nn_logits[0] - np.mean(nn_logits[0])
             else:
-                # Approaching RAW threshold: proactive light refill prevents stress
-                logits[0] += 0.4
-                logits[1] += 2.8
-                logits[2] += 1.4
-                logits[3] -= 0.8
-                logits[4] -= 3.0
-        elif ks > 0.05 and ks <= 0.40:
-            # Moderate stress: needs 10-15mm
-            logits[0] -= 2.0
-            logits[1] += 1.5
-            logits[2] += 3.5  # Optimal deficit
-            logits[3] += 2.5
-            logits[4] -= 1.0
-        elif ks > 0.40:
-            # Severe stress / drought: needs 15-25mm
-            logits[0] -= 5.0
-            logits[1] -= 2.0
-            logits[2] += 1.0
-            logits[3] += 3.5
-            logits[4] += 4.5 if (soil_moisture_pct <= wilting_point_pct + 4.0 or etc_mm >= 8.0) else 1.5
+                # Pure PPO: use raw actor logits directly without expert adjustments
+                logits = nn_logits[0].astype(np.float64)
+                val_arr, _ = self._trained_model.forward_critic(norm_x)
+                critic_value = round(float(val_arr[0]), 3)
 
-        # Factor 3: Atmospheric demand (ETc)
-        if etc_mm >= 7.0 and forecast_rain_mm < 4.0:
-            logits[2] += 0.8
-            logits[3] += 1.2
-            logits[0] -= 0.8
+        if apply_priors:
+            # Factor 1: Rain suppression (strongly favours 0mm if rain >= 3mm)
+            if forecast_rain_mm >= 3.0:
+                rain_factor = min(forecast_rain_mm / 8.0, 4.0)
+                logits[0] += 3.5 * rain_factor
+                logits[1] -= 1.2 * rain_factor
+                logits[2] -= 2.5 * rain_factor
+                logits[3] -= 4.0 * rain_factor
+                logits[4] -= 6.0 * rain_factor
 
-        # Factor 4: High heatwave safeguard
-        if temperature_c >= 38.0 and forecast_rain_mm < 3.0:
-            logits[2] += 0.5
-            logits[3] += 1.0
+            # Factor 2: Moisture deficit & stress
+            # If soil is well-watered (depletion < raw and ks == 0)
+            if ks <= 0.05 and forecast_rain_mm < 3.0:
+                # Low need for irrigation
+                if depletion < 0.70 * raw:
+                    logits[0] += 3.5  # Safe no-irrigation
+                    logits[1] += 0.3
+                    logits[2] -= 1.8
+                    logits[3] -= 3.5
+                    logits[4] -= 5.0
+                else:
+                    # Approaching RAW threshold: proactive light refill prevents stress
+                    logits[0] += 0.4
+                    logits[1] += 2.8
+                    logits[2] += 1.4
+                    logits[3] -= 0.8
+                    logits[4] -= 3.0
+            elif ks > 0.05 and ks <= 0.40:
+                # Moderate stress: needs 10-15mm
+                logits[0] -= 2.0
+                logits[1] += 1.5
+                logits[2] += 3.5  # Optimal deficit
+                logits[3] += 2.5
+                logits[4] -= 1.0
+            elif ks > 0.40:
+                # Severe stress / drought: needs 15-25mm
+                logits[0] -= 5.0
+                logits[1] -= 2.0
+                logits[2] += 1.0
+                logits[3] += 3.5
+                logits[4] += 4.5 if (soil_moisture_pct <= wilting_point_pct + 4.0 or etc_mm >= 8.0) else 1.5
 
-        # Factor 5: Saturated soil prevention (if sm near or above FC)
-        if soil_moisture_pct >= field_capacity_pct - 1.0:
-            logits[0] += 5.0
-            logits[1] -= 3.0
-            logits[2] -= 5.0
-            logits[3] -= 7.0
-            logits[4] -= 9.0
+            # Factor 3: Atmospheric demand (ETc)
+            if etc_mm >= 7.0 and forecast_rain_mm < 4.0:
+                logits[2] += 0.8
+                logits[3] += 1.2
+                logits[0] -= 0.8
+
+            # Factor 4: High heatwave safeguard
+            if temperature_c >= 38.0 and forecast_rain_mm < 3.0:
+                logits[2] += 0.5
+                logits[3] += 1.0
+
+            # Factor 5: Saturated soil prevention (if sm near or above FC)
+            if soil_moisture_pct >= field_capacity_pct - 1.0:
+                logits[0] += 5.0
+                logits[1] -= 3.0
+                logits[2] -= 5.0
+                logits[3] -= 7.0
+                logits[4] -= 9.0
 
         # Softmax conversion
         exp_logits = np.exp(logits - np.max(logits))
@@ -232,7 +249,16 @@ class PPOPolicyInference:
         else:
             anticipated_ks = float(np.clip((depletion_post - raw) / ((1.0 - p) * taw), 0.0, 1.0))
 
-        state_value = round(2.0 * (1.0 - anticipated_ks) - (0.08 * action_mm), 3)
+        state_value = (
+            critic_value
+            if (not apply_priors and critic_value is not None)
+            else round(2.0 * (1.0 - anticipated_ks) - (0.08 * action_mm), 3)
+        )
+        policy_mode = (
+            "pure_ppo"
+            if not apply_priors
+            else ("hybrid_ppo" if self._trained_model is not None else "calibrated_heuristic")
+        )
 
         # Rationale synthesis
         if forecast_rain_mm >= 5.0:
@@ -272,4 +298,5 @@ class PPOPolicyInference:
                 "forecast_rain_mm": round(forecast_rain_mm, 1),
                 "daily_etc_mm": round(etc_mm, 1),
             },
+            policy_mode=policy_mode,
         )

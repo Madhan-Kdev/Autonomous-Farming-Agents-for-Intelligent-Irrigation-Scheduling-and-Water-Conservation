@@ -145,6 +145,15 @@ class TestVirtualFarmSimulator:
         assert rec.actual_volume_mm == 15.0
 
     def test_apply_zone_manual_irrigation_deep_percolation(self, db):
+        """
+        Apply a very large irrigation volume (500 mm gross flood) to guarantee deep percolation
+        regardless of the current root depth stored by earlier simulation tests.
+
+        Physics check:
+          net_inflow = 500 * 0.65 (flood efficiency) = 325 mm
+          Even for a 3 m root zone: delta_theta = 325 / (10 * 3) = 10.8 % above current theta.
+          Since FC <= 40 % for any seeded zone and current moisture < FC, the zone must overflow.
+        """
         from app.repositories.repositories import FarmRepository, FieldRepository, ZoneRepository
         from app.service.simulator import VirtualFarmSimulator
 
@@ -155,7 +164,7 @@ class TestVirtualFarmSimulator:
         sim = VirtualFarmSimulator(db)
         res = sim.apply_zone_manual_irrigation(
             zone_id=zone.id,
-            volume_mm=120.0,
+            volume_mm=500.0,  # Increased from 120 mm — ensures overflow for any realistic root depth
             irrigation_method="flood",
         )
 
