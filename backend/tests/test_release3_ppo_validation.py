@@ -127,24 +127,42 @@ class TestPPOAlgorithmAndRewardPhysics:
     def test_reward_components_on_controlled_states(self):
         env = IrrigationGymEnv(continuous_actions=False, max_steps=30)
 
-        # 1. Optimal moisture + 0 mm -> +2.0
+        # 1. No irrigation and no rainfall -> +2.0 health, 0 penalties
         env.reset(seed=1, options={"soil_moisture_pct": 26.0, "field_capacity_pct": 30.0, "wilting_point_pct": 12.0, "et0_mm": 4.0, "etc_mm": 4.0, "forecast_rain_mm": 0.0})
         _, r_opt, _, _, b_opt = env.step(0)
         assert r_opt == pytest.approx(2.0, abs=1e-3)
         assert b_opt["reward_breakdown"]["water_cost_penalty"] == 0.0
+        assert b_opt["reward_breakdown"]["rain_waste_penalty"] == 0.0
 
-        # 2. Rain waste penalty when rain >= 5.0 and action > 0
+        # 2. Irrigation below rainfall threshold (rain=4.9 < 5.0) -> no rain waste penalty
+        env.reset(seed=1, options={"soil_moisture_pct": 24.0, "field_capacity_pct": 30.0, "wilting_point_pct": 12.0, "et0_mm": 4.0, "etc_mm": 4.0, "forecast_rain_mm": 4.9})
+        _, _, _, _, b_below = env.step(3)  # 15mm
+        assert b_below["reward_breakdown"]["rain_waste_penalty"] == 0.0
+        assert b_below["reward_breakdown"]["water_cost_penalty"] == pytest.approx(-1.2, abs=1e-3)
+
+        # 3. Irrigation at or above rainfall threshold (rain >= 5.0) -> -1.5 * action_mm
+        env.reset(seed=1, options={"soil_moisture_pct": 24.0, "field_capacity_pct": 30.0, "wilting_point_pct": 12.0, "et0_mm": 4.0, "etc_mm": 4.0, "forecast_rain_mm": 5.0})
+        _, _, _, _, b_at_thresh = env.step(3)  # 15mm -> -22.5
+        assert b_at_thresh["reward_breakdown"]["rain_waste_penalty"] == pytest.approx(-22.5, abs=1e-3)
+
         env.reset(seed=1, options={"soil_moisture_pct": 24.0, "field_capacity_pct": 30.0, "wilting_point_pct": 12.0, "et0_mm": 4.0, "etc_mm": 4.0, "forecast_rain_mm": 10.0})
-        _, _, _, _, b_rain = env.step(3)  # 15mm
-        assert b_rain["reward_breakdown"]["rain_waste_penalty"] == pytest.approx(-22.5, abs=1e-3)
+        _, _, _, _, b_prop = env.step(2)  # 10mm -> -15.0 (proves proportional to action_mm)
+        assert b_prop["reward_breakdown"]["rain_waste_penalty"] == pytest.approx(-15.0, abs=1e-3)
 
-        # 3. Deep percolation penalty when overflowing FC
+        # 4. Zero irrigation during rainfall -> no rain waste penalty
+        env.reset(seed=1, options={"soil_moisture_pct": 24.0, "field_capacity_pct": 30.0, "wilting_point_pct": 12.0, "et0_mm": 4.0, "etc_mm": 4.0, "forecast_rain_mm": 15.0})
+        _, _, _, _, b_zero_rain = env.step(0)
+        assert b_zero_rain["reward_breakdown"]["rain_waste_penalty"] == 0.0
+
+        # 5. Deep percolation penalty when overflowing FC (-0.40 * DP)
         env.reset(seed=1, options={"soil_moisture_pct": 29.0, "field_capacity_pct": 30.0, "wilting_point_pct": 12.0, "et0_mm": 2.0, "etc_mm": 2.0, "forecast_rain_mm": 0.0})
         _, _, _, _, b_dp = env.step(4)  # 25mm -> net 22.5mm -> overflow
         assert b_dp["deep_percolation_mm"] > 0.0
-        assert b_dp["reward_breakdown"]["percolation_penalty"] < 0.0
+        assert b_dp["reward_breakdown"]["percolation_penalty"] == pytest.approx(
+            -0.40 * b_dp["deep_percolation_mm"], abs=0.02
+        )
 
-        # 4. Wilting skip vs drought rescue
+        # 6. Wilting-point stress & 7. Drought rescue irrigation
         env.reset(seed=1, options={"soil_moisture_pct": 12.5, "field_capacity_pct": 30.0, "wilting_point_pct": 12.0, "et0_mm": 6.0, "etc_mm": 6.0, "forecast_rain_mm": 0.0})
         _, r_skip, _, _, b_skip = env.step(0)
         assert b_skip["reward_breakdown"]["wilting_disaster_penalty"] == -5.0
@@ -185,3 +203,57 @@ class TestFairEvaluationAndReproducibility:
         for row in rainy_rows:
             if row["total_water_mm_mean"] == 0.0:
                 assert row["demand_ratio_mean"] == 0.0
+
+    def test_zero_variance_and_nonzero_variance_paired_stats_and_ci_bounds(self):
+        ev = ScenarioEvaluator(days=30, n_seeds=10, base_seed=100)
+        res = ev.run_release3_validation(
+            strategies=["Pure_PPO", "Proposed_PPO", "Timer_Baseline"],
+            n_seeds=10,
+        )
+        assert "statistical_methodology" in res
+
+        comps = {(c["scenario"], c["strategy_a"], c["strategy_b"]): c for c in res["paired_comparisons"]}
+
+        # 1. Zero-variance positive difference: Dry Pure_PPO vs Timer_Baseline water (+100.0 mm)
+        c_pos = comps[("Dry", "Pure_PPO", "Timer_Baseline")]
+        assert c_pos["total_water_mm_zero_variance"] is True
+        assert c_pos["total_water_mm_constant_effect"] == pytest.approx(100.0, abs=1e-4)
+        assert c_pos["total_water_mm_t_test_status"] == "not_estimable_zero_variance"
+        assert c_pos["total_water_mm_t_stat"] is None
+        assert c_pos["total_water_mm_p_value"] is None
+        assert c_pos["total_water_mm_sign_test_n_pos"] == 10
+        assert c_pos["total_water_mm_sign_test_p_value"] == pytest.approx(2.0 * (0.5 ** 10), abs=1e-5)
+
+        # 2. Zero-variance negative difference: Rainy Pure_PPO vs Timer_Baseline water (-150.0 mm)
+        c_neg = comps[("Rainy", "Pure_PPO", "Timer_Baseline")]
+        assert c_neg["total_water_mm_zero_variance"] is True
+        assert c_neg["total_water_mm_constant_effect"] == pytest.approx(-150.0, abs=1e-4)
+        assert c_neg["total_water_mm_t_test_status"] == "not_estimable_zero_variance"
+        assert c_neg["total_water_mm_p_value"] is None
+        assert c_neg["total_water_mm_sign_test_n_pos"] == 0
+        assert c_neg["total_water_mm_sign_test_n_nonzero"] == 10
+        assert c_neg["total_water_mm_sign_test_p_value"] == pytest.approx(2.0 * (0.5 ** 10), abs=1e-5)
+
+        # 3. Zero-variance zero difference: Rainy Proposed_PPO vs Pure_PPO reward (0.0)
+        c_zero = comps[("Rainy", "Proposed_PPO", "Pure_PPO")]
+        assert c_zero["total_reward_zero_variance"] is True
+        assert c_zero["total_reward_constant_effect"] == 0.0
+        assert c_zero["total_reward_t_test_status"] == "not_estimable_zero_variance"
+        assert c_zero["total_reward_p_value"] is None
+        assert c_zero["total_reward_sign_test_n_nonzero"] == 0
+        assert c_zero["total_reward_sign_test_p_value"] == 1.0
+
+        # 4. Non-zero-variance paired difference: Normal Pure_PPO vs Timer_Baseline reward
+        c_var = comps[("Normal", "Pure_PPO", "Timer_Baseline")]
+        assert c_var["total_reward_zero_variance"] is False
+        assert c_var["total_reward_constant_effect"] is None
+        assert c_var["total_reward_t_test_status"] == "estimable"
+        assert c_var["total_reward_t_stat"] is not None
+        assert c_var["total_reward_p_value"] is not None
+
+        # 5. Bounded CI clamping when unconstrained t-CI crosses physical boundary
+        rows = {(r["scenario"], r["strategy"]): r for r in res["summary_rows"]}
+        norm_timer = rows[("Normal", "Timer_Baseline")]
+        assert norm_timer["mean_stress_ci95_low"] < 0.0
+        assert norm_timer["mean_stress_ci95_crosses_bound"] is True
+        assert norm_timer["mean_stress_ci95_bounded_low"] == 0.0

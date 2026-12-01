@@ -396,6 +396,21 @@ class ScenarioEvaluator:
             "max_sm_pct",
             "final_sm_pct",
         ]
+        # Physical domain bounds (lower, upper) for bounded-metric CI transparency
+        metric_bounds: dict[str, tuple[float | None, float | None]] = {
+            "total_water_mm": (0.0, None),
+            "mean_stress": (0.0, 1.0),
+            "stress_days": (0.0, float(self.days)),
+            "deep_percolation_mm": (0.0, None),
+            "irrig_events": (0.0, float(self.days)),
+            "total_etc_mm": (0.0, None),
+            "unmet_demand_mm": (0.0, None),
+            "demand_ratio": (0.0, None),
+            "total_reward": (None, None),
+            "min_sm_pct": (0.0, 100.0),
+            "max_sm_pct": (0.0, 100.0),
+            "final_sm_pct": (0.0, 100.0),
+        }
 
         def _mean_std_ci(vals: list[float]) -> tuple[float, float, float, float]:
             arr = np.asarray(vals, dtype=np.float64)
@@ -427,10 +442,21 @@ class ScenarioEvaluator:
                     m_vals = [ep[m_key] for ep in ep_list]
                     m_mean, m_std, ci_lo, ci_hi = _mean_std_ci(m_vals)
                     out_key = "demand_ratio" if m_key == "iwue" else m_key
+                    lo_bound, hi_bound = metric_bounds.get(out_key, (None, None))
+                    crosses_bound = (
+                        (lo_bound is not None and ci_lo < lo_bound)
+                        or (hi_bound is not None and ci_hi > hi_bound)
+                    )
+                    bounded_lo = max(lo_bound, ci_lo) if lo_bound is not None else ci_lo
+                    bounded_hi = min(hi_bound, ci_hi) if hi_bound is not None else ci_hi
+
                     row[f"{out_key}_mean"] = round(m_mean, 4)
                     row[f"{out_key}_std"] = round(m_std, 4)
                     row[f"{out_key}_ci95_low"] = round(ci_lo, 4)
                     row[f"{out_key}_ci95_high"] = round(ci_hi, 4)
+                    row[f"{out_key}_ci95_bounded_low"] = round(bounded_lo, 4)
+                    row[f"{out_key}_ci95_bounded_high"] = round(bounded_hi, 4)
+                    row[f"{out_key}_ci95_crosses_bound"] = bool(crosses_bound)
                 summary_rows.append(row)
 
         paired_pairs = [
@@ -456,26 +482,49 @@ class ScenarioEvaluator:
                 for metric in ("total_reward", "total_water_mm", "mean_stress"):
                     diffs = np.array([a[metric] - b[metric] for a, b in zip(eps_a, eps_b)], dtype=np.float64)
                     d_mean, d_std, d_lo, d_hi = _mean_std_ci(diffs.tolist())
-                    if k_seeds > 1 and np.std(diffs, ddof=1) > 1e-12:
+                    zero_variance = bool(k_seeds <= 1 or d_std <= 1e-12)
+
+                    if k_seeds <= 1:
+                        t_val: float | None = None
+                        p_num: float | None = None
+                        t_status = "not_estimable_n_le_1"
+                    elif d_std <= 1e-12:
+                        # Paired t-test is not estimable when paired differences have zero variance
+                        t_val = None
+                        p_num = None
+                        t_status = "not_estimable_zero_variance"
+                    else:
                         t_stat, p_val = scipy_stats.ttest_rel(
                             [a[metric] for a in eps_a],
                             [b[metric] for b in eps_b],
                         )
                         t_val = float(t_stat)
                         p_num = float(p_val)
-                    elif abs(d_mean) > 1e-12:
-                        # Zero-variance non-zero paired difference across all seeds (deterministic separation)
-                        t_val = None
-                        p_num = 0.0
+                        t_status = "estimable"
+
+                    # Supplementary exact two-sided sign test (separate non-parametric test; ties excluded)
+                    n_pos = int(np.sum(diffs > 1e-12))
+                    n_neg = int(np.sum(diffs < -1e-12))
+                    n_nonzero = n_pos + n_neg
+                    if n_nonzero > 0:
+                        sign_p = float(
+                            scipy_stats.binomtest(n_pos, n_nonzero, p=0.5, alternative="two-sided").pvalue
+                        )
                     else:
-                        t_val = 0.0
-                        p_num = 1.0
+                        sign_p = 1.0
+
                     comp[f"{metric}_diff_mean"] = round(d_mean, 4)
                     comp[f"{metric}_diff_std"] = round(d_std, 4)
                     comp[f"{metric}_diff_ci95_low"] = round(d_lo, 4)
                     comp[f"{metric}_diff_ci95_high"] = round(d_hi, 4)
+                    comp[f"{metric}_zero_variance"] = zero_variance
+                    comp[f"{metric}_constant_effect"] = round(d_mean, 4) if zero_variance else None
+                    comp[f"{metric}_t_test_status"] = t_status
                     comp[f"{metric}_t_stat"] = round(t_val, 4) if t_val is not None else None
-                    comp[f"{metric}_p_value"] = round(p_num, 6)
+                    comp[f"{metric}_p_value"] = round(p_num, 6) if p_num is not None else None
+                    comp[f"{metric}_sign_test_n_pos"] = n_pos
+                    comp[f"{metric}_sign_test_n_nonzero"] = n_nonzero
+                    comp[f"{metric}_sign_test_p_value"] = round(sign_p, 6)
                 paired_comparisons.append(comp)
 
         payload = {
@@ -483,6 +532,20 @@ class ScenarioEvaluator:
             "days_per_episode": self.days,
             "seeds": seeds,
             "strategies": strat_list,
+            "statistical_methodology": {
+                "confidence_interval_method": (
+                    "Unconstrained two-sided Student's t-interval (mean +/- t_{0.975, n-1} * SD/sqrt(n)); "
+                    "bounded metrics additionally report ci95_bounded_low/high clamped to physical bounds "
+                    "and ci95_crosses_bound when the unconstrained t-interval crosses a physical boundary."
+                ),
+                "paired_test_method": (
+                    "Two-sided paired t-test (df = n - 1) when paired-difference SD > 1e-12; "
+                    "explicitly marked not_estimable_zero_variance (t_stat=None, p_value=None) when SD == 0."
+                ),
+                "supplementary_nonparametric_test": (
+                    "Exact two-sided binomial sign test on non-zero paired differences (H0: P(D>0)=0.5, ties excluded)."
+                ),
+            },
             "summary_rows": summary_rows,
             "paired_comparisons": paired_comparisons,
         }

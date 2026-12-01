@@ -15,8 +15,8 @@ Standards & Physics:
     R = + 2.0 * (1.0 - stress_index)        # Crop health satisfaction
         - 0.08 * action_mm                  # Water conservation incentive
         - 0.40 * deep_percolation_mm        # Deep drainage waste penalty
-        - (1.5 * action_mm if rain >= 5.0)  # Rain conflict penalty
-        - (5.0 if moisture < WP else 0.0)   # Wilting disaster penalty
+        - (1.5 * action_mm if rain >= 5.0 and action_mm > 0.0 else 0.0)  # Rain conflict penalty
+        - (5.0 if new_sm <= WP else 0.0)    # Wilting disaster penalty
 
 All state transitions strictly follow FAO-56 root-zone water balance equations.
 """
