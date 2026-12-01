@@ -141,98 +141,66 @@ class FAO56PenmanMonteith:
         logger.debug("FAO-56 PM ET0 = %.3f mm/day", et0)
         return round(et0, 3)
 
-    def _compute_internal(self, i: ET0Inputs) -> float:
-        """Internal computation — all FAO-56 equations."""
+    @staticmethod
+    def _validate_inputs(i: ET0Inputs) -> None:
+        """Validate physical bounds and finiteness of FAO-56 ET0 inputs."""
+        required = {
+            "temp_max_c": i.temp_max_c,
+            "temp_min_c": i.temp_min_c,
+            "humidity_max_pct": i.humidity_max_pct,
+            "humidity_min_pct": i.humidity_min_pct,
+            "wind_speed_m_s": i.wind_speed_m_s,
+            "solar_radiation_mj_m2": i.solar_radiation_mj_m2,
+            "latitude_rad": i.latitude_rad,
+            "altitude_m": i.altitude_m,
+        }
+        for name, val in required.items():
+            if not math.isfinite(val):
+                raise ET0CalculationError(f"Non-finite input for {name}: {val}")
 
-        # ── Step 1: Mean temperature (Eq. 9) ────────────────────────
-        T_mean = (i.temp_max_c + i.temp_min_c) / 2.0
+        if i.pressure_kpa is not None:
+            if not math.isfinite(i.pressure_kpa) or i.pressure_kpa <= 0.0:
+                raise ET0CalculationError(
+                    f"pressure_kpa must be finite and > 0 kPa, got {i.pressure_kpa}"
+                )
+        if i.humidity_mean_pct is not None and (
+            not math.isfinite(i.humidity_mean_pct) or not (0.0 <= i.humidity_mean_pct <= 100.0)
+        ):
+            raise ET0CalculationError(
+                f"humidity_mean_pct must be in [0, 100], got {i.humidity_mean_pct}"
+            )
+        if i.temp_max_c < i.temp_min_c:
+            raise ET0CalculationError(
+                f"temp_max_c ({i.temp_max_c}) cannot be less than temp_min_c ({i.temp_min_c})"
+            )
+        if not (0.0 <= i.humidity_max_pct <= 100.0) or not (0.0 <= i.humidity_min_pct <= 100.0):
+            raise ET0CalculationError(
+                f"Relative humidity must be in [0, 100]%, got max={i.humidity_max_pct}, min={i.humidity_min_pct}"
+            )
+        if i.wind_speed_m_s < 0.0:
+            raise ET0CalculationError(f"wind_speed_m_s cannot be negative: {i.wind_speed_m_s}")
+        if i.solar_radiation_mj_m2 < 0.0:
+            raise ET0CalculationError(
+                f"solar_radiation_mj_m2 cannot be negative: {i.solar_radiation_mj_m2}"
+            )
+        if not (-math.pi / 2.0 <= i.latitude_rad <= math.pi / 2.0):
+            raise ET0CalculationError(
+                f"latitude_rad must be in [-pi/2, pi/2], got {i.latitude_rad}"
+            )
+        if not (1 <= i.day_of_year <= 366):
+            raise ET0CalculationError(f"day_of_year must be in [1, 366], got {i.day_of_year}")
 
-        # ── Step 2: Atmospheric pressure (Eq. 7) ────────────────────
-        # If measured pressure available, use it. Otherwise estimate.
-        P = i.pressure_kpa if i.pressure_kpa else self._atm_pressure(i.altitude_m)
+    def _compute_components(self, i: ET0Inputs) -> dict[str, float]:
+        """Compute all FAO-56 Penman-Monteith intermediate terms consistently."""
+        self._validate_inputs(i)
 
-        # ── Step 3: Psychrometric constant γ (Eq. 8) ────────────────
-        gamma = self._psychrometric_constant(P)
-
-        # ── Step 4: Saturation vapour pressure (Eq. 11, 12) ─────────
-        e_sat_max = self._sat_vapour_pressure(i.temp_max_c)
-        e_sat_min = self._sat_vapour_pressure(i.temp_min_c)
-        e_s = (e_sat_max + e_sat_min) / 2.0   # Eq. 12
-
-        # ── Step 5: Actual vapour pressure (Eq. 17) ─────────────────
-        if (i.humidity_max_pct is not None and i.humidity_min_pct is not None
-                and i.humidity_max_pct > 0 and i.humidity_min_pct > 0):
-            e_a = (
-                (e_sat_min * i.humidity_max_pct / 100.0)
-                + (e_sat_max * i.humidity_min_pct / 100.0)
-            ) / 2.0
-        elif i.humidity_mean_pct:
-            # Fallback: Eq. 19
-            e_a = (i.humidity_mean_pct / 100.0) * e_s
-        else:
-            # Approximate from dew point ≈ T_min (Eq. 48)
-            e_a = self._sat_vapour_pressure(i.temp_min_c)
-
-        # Clip: actual vapour pressure cannot exceed saturation.
-        e_a = min(e_a, e_s)
-
-        # Vapour pressure deficit
-        vpd = e_s - e_a
-
-        # ── Step 6: Slope of saturation vapour pressure curve (Eq. 13)
-        Delta = self._slope_saturation(T_mean)
-
-        # ── Step 7: Extraterrestrial radiation Ra (Eq. 21) ───────────
-        Ra = self._extraterrestrial_radiation(i.latitude_rad, i.day_of_year)
-
-        # ── Step 8: Clear-sky solar radiation Rso (Eq. 37) ──────────
-        Rso = (0.75 + 2e-5 * i.altitude_m) * Ra
-
-        # ── Step 9: Net shortwave radiation Rns (Eq. 38) ────────────
-        alpha = 0.23   # grass reference albedo
-        Rns = (1.0 - alpha) * i.solar_radiation_mj_m2
-
-        # ── Step 10: Net longwave radiation Rnl (Eq. 39) ────────────
-        Rnl = self._net_longwave(
-            i.temp_max_c, i.temp_min_c, e_a,
-            i.solar_radiation_mj_m2, Rso
-        )
-
-        # ── Step 11: Net radiation Rn (Eq. 40) ──────────────────────
-        Rn = Rns - Rnl
-
-        # ── Step 12: Soil heat flux G ────────────────────────────────
-        # For daily time step, G ≈ 0 (FAO-56 Eq. 42)
-        G = 0.0
-
-        # ── Step 13: FAO-56 PM equation (Eq. 6) ─────────────────────
-        #
-        #         0.408 Δ (Rn − G) + γ [900/(T+273)] u2 (es − ea)
-        # ET0 = ─────────────────────────────────────────────────────
-        #                    Δ + γ (1 + 0.34 u2)
-        #
-        numerator = (
-            0.408 * Delta * (Rn - G)
-            + gamma * (900.0 / (T_mean + 273.0)) * i.wind_speed_m_s * vpd
-        )
-        denominator = Delta + gamma * (1.0 + 0.34 * i.wind_speed_m_s)
-        return numerator / denominator
-
-    def compute_derivation(self, inputs: ET0Inputs) -> dict[str, Any]:
-        """
-        Compute ET0 with the complete 13-step thermodynamic FAO-56 derivation.
-
-        Returns all physical components, aerodynamic and radiation terms,
-        and intermediate equation steps for scientific inspection.
-        """
-        i = inputs
         # Step 1: Mean temperature (Eq. 9)
         T_mean = (i.temp_max_c + i.temp_min_c) / 2.0
 
-        # Step 2: Atmospheric pressure (Eq. 7)
-        P = i.pressure_kpa if i.pressure_kpa else self._atm_pressure(i.altitude_m)
+        # Step 2: Atmospheric pressure (Eq. 7) — distinguish None from explicit <= 0
+        P = i.pressure_kpa if i.pressure_kpa is not None else self._atm_pressure(i.altitude_m)
 
-        # Step 3: Psychrometric constant (Eq. 8)
+        # Step 3: Psychrometric constant gamma (Eq. 8)
         gamma = self._psychrometric_constant(P)
 
         # Step 4: Saturation vapour pressure (Eq. 11, 12)
@@ -240,21 +208,21 @@ class FAO56PenmanMonteith:
         e_sat_min = self._sat_vapour_pressure(i.temp_min_c)
         e_s = (e_sat_max + e_sat_min) / 2.0
 
-        # Step 5: Actual vapour pressure (Eq. 17)
-        if (i.humidity_max_pct is not None and i.humidity_min_pct is not None
-                and i.humidity_max_pct > 0 and i.humidity_min_pct > 0):
+        # Step 5: Actual vapour pressure (Eq. 17 / 19 / 48)
+        if i.humidity_max_pct > 0.0 and i.humidity_min_pct > 0.0:
             e_a = (
                 (e_sat_min * i.humidity_max_pct / 100.0)
                 + (e_sat_max * i.humidity_min_pct / 100.0)
             ) / 2.0
-        elif i.humidity_mean_pct:
+        elif i.humidity_mean_pct is not None:
             e_a = (i.humidity_mean_pct / 100.0) * e_s
         else:
             e_a = self._sat_vapour_pressure(i.temp_min_c)
+
         e_a = min(e_a, e_s)
         vpd = max(0.0, e_s - e_a)
 
-        # Step 6: Slope of saturation curve Delta (Eq. 13)
+        # Step 6: Slope of saturation vapour pressure curve (Eq. 13)
         Delta = self._slope_saturation(T_mean)
 
         # Step 7: Extraterrestrial radiation Ra (Eq. 21)
@@ -264,33 +232,81 @@ class FAO56PenmanMonteith:
         Rso = (0.75 + 2e-5 * i.altitude_m) * Ra
 
         # Step 9: Net shortwave radiation Rns (Eq. 38)
-        alpha = 0.23
-        Rns = (1.0 - alpha) * i.solar_radiation_mj_m2
+        Rns = (1.0 - 0.23) * i.solar_radiation_mj_m2
 
         # Step 10: Net longwave radiation Rnl (Eq. 39)
         Rnl = self._net_longwave(
-            i.temp_max_c, i.temp_min_c, e_a,
-            i.solar_radiation_mj_m2, Rso
+            i.temp_max_c, i.temp_min_c, e_a, i.solar_radiation_mj_m2, Rso
         )
 
         # Step 11: Net radiation Rn (Eq. 40)
         Rn = Rns - Rnl
 
-        # Step 12: Soil heat flux G (Eq. 42)
+        # Step 12: Soil heat flux G (Eq. 42, daily step G = 0)
         G = 0.0
 
-        # Step 13: FAO-56 Penman-Monteith combination (Eq. 6)
+        # Step 13: FAO-56 PM combination (Eq. 6)
         denominator = Delta + gamma * (1.0 + 0.34 * i.wind_speed_m_s)
         rad_num = 0.408 * Delta * (Rn - G)
         aero_num = gamma * (900.0 / (T_mean + 273.0)) * i.wind_speed_m_s * vpd
 
-        rad_term = max(0.0, rad_num / denominator) if denominator > 0 else 0.0
-        aero_term = max(0.0, aero_num / denominator) if denominator > 0 else 0.0
+        rad_term = (rad_num / denominator) if denominator > 0.0 else 0.0
+        aero_term = (aero_num / denominator) if denominator > 0.0 else 0.0
         et0 = max(0.0, rad_term + aero_term)
 
-        total_term = rad_term + aero_term
-        rad_pct = round((rad_term / total_term) * 100, 1) if total_term > 0 else 50.0
-        aero_pct = round((aero_term / total_term) * 100, 1) if total_term > 0 else 50.0
+        return {
+            "T_mean": T_mean,
+            "P": P,
+            "gamma": gamma,
+            "e_s": e_s,
+            "e_a": e_a,
+            "vpd": vpd,
+            "Delta": Delta,
+            "Ra": Ra,
+            "Rso": Rso,
+            "Rns": Rns,
+            "Rnl": Rnl,
+            "Rn": Rn,
+            "G": G,
+            "rad_term": rad_term,
+            "aero_term": aero_term,
+            "et0": et0,
+        }
+
+    def _compute_internal(self, i: ET0Inputs) -> float:
+        """Internal computation — shares exact FAO-56 equations with compute_derivation."""
+        return self._compute_components(i)["et0"]
+
+    def compute_derivation(self, inputs: ET0Inputs) -> dict[str, Any]:
+        """
+        Compute ET0 with the complete 13-step thermodynamic FAO-56 derivation.
+
+        Returns all physical components, aerodynamic and radiation terms,
+        and intermediate equation steps for scientific inspection.
+        """
+        i = inputs
+        c = self._compute_components(i)
+        T_mean = c["T_mean"]
+        P = c["P"]
+        gamma = c["gamma"]
+        e_s = c["e_s"]
+        e_a = c["e_a"]
+        vpd = c["vpd"]
+        Delta = c["Delta"]
+        Ra = c["Ra"]
+        Rso = c["Rso"]
+        Rns = c["Rns"]
+        Rnl = c["Rnl"]
+        Rn = c["Rn"]
+        rad_term = c["rad_term"]
+        aero_term = c["aero_term"]
+        et0 = c["et0"]
+
+        rad_pos = max(0.0, rad_term)
+        aero_pos = max(0.0, aero_term)
+        total_term = rad_pos + aero_pos
+        rad_pct = round((rad_pos / total_term) * 100, 1) if total_term > 0 else 50.0
+        aero_pct = round((aero_pos / total_term) * 100, 1) if total_term > 0 else 50.0
 
         steps = [
             {
@@ -477,7 +493,8 @@ class FAO56PenmanMonteith:
         """
         dr = 1.0 + 0.033 * math.cos(2.0 * math.pi / 365.0 * doy)  # Eq. 23
         delta = 0.409 * math.sin(2.0 * math.pi / 365.0 * doy - 1.39)  # Eq. 24
-        omega_s = math.acos(-math.tan(lat_rad) * math.tan(delta))  # Eq. 25
+        cos_omega = max(-1.0, min(1.0, -math.tan(lat_rad) * math.tan(delta)))
+        omega_s = math.acos(cos_omega)  # Eq. 25
         Gsc = 0.082   # solar constant (MJ/m²/min)
         Ra = (
             24.0 * 60.0 / math.pi

@@ -52,6 +52,7 @@ from app.api.dependencies import get_db
 from app.models.irrigation import IrrigationRecord
 from app.models.farm import Farm
 from app.schemas.common import APIResponse
+from app.service.water_optimization_engine import compute_irrigation_demand_ratio
 
 logger = logging.getLogger(__name__)
 
@@ -332,11 +333,8 @@ def get_conservation_summary(
         raw_saved_mm = 0.0
         water_saved_pct = 0.0
 
-    # IWUE = ETc / water_applied; guard zero division
-    if total_applied_mm > 0.001:
-        iwue = round(total_etc_mm / total_applied_mm, 3)
-    else:
-        iwue = 0.0
+    # Hydrological ETc-to-Irrigation Demand Ratio (ETc / water_applied; 0.0 if no water applied)
+    iwue = compute_irrigation_demand_ratio(total_etc_mm, total_applied_mm)
 
     # Volume in liters (mm × area_ha × 10,000)
     applied_liters = total_applied_mm * total_area_ha * 10_000

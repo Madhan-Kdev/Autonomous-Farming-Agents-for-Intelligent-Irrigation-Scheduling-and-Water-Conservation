@@ -11,8 +11,8 @@ Scenarios:
 4. Drought Conditions   (extreme heatwave ET0, zero rain, 13.5% initial SM)
 
 Strategies:
-1. Timer-Based Baseline     (fixed 20 mm every 3 days, calendar-driven)
-2. Threshold-Based Baseline (fixed 20 mm whenever SM < 18.0%)
+1. Timer-Based Baseline     (fixed 15 mm every 3 days, calendar-driven)
+2. Threshold-Based Baseline (fixed 15 mm whenever SM < 18.0%)
 3. Proposed PPO Agent       (trained PPOPolicyInference neural + FAO-56 priors)
 
 Outputs structured metrics (Water Saving %, IWUE, Stress Index, Frequency,
@@ -31,6 +31,7 @@ import numpy as np
 
 from app.service.ppo_policy import PPOPolicyInference
 from app.service.rl_environment import DISCRETE_ACTIONS, IrrigationGymEnv
+from app.service.water_optimization_engine import compute_irrigation_demand_ratio
 
 
 @dataclass(frozen=True)
@@ -163,6 +164,7 @@ class ScenarioEvaluator:
         )
 
         total_water = 0.0
+        total_etc = 0.0
         total_perc = 0.0
         total_reward = 0.0
         stresses: list[float] = []
@@ -185,6 +187,7 @@ class ScenarioEvaluator:
             env._current_state[4] = scenario.etc_mm + float(rng.normal(0.0, 0.25))
             env._current_state[5] = rain
             env._current_state[6] = scenario.temperature_c + float(rng.normal(0.0, 0.6))
+            total_etc += float(env._current_state[4])
 
             if strategy == "Timer_Baseline":
                 # Calendar-based: apply 15mm (or 25mm) every 3 days regardless of rain/soil
@@ -224,8 +227,8 @@ class ScenarioEvaluator:
 
         mean_ks = float(np.mean(stresses)) if stresses else 0.0
         satisfaction_pct = max(0.0, (1.0 - mean_ks) * 100.0)
-        # IWUE proxy: crop satisfaction per 100mm water applied (higher = more efficient)
-        iwue = satisfaction_pct / max(total_water / 100.0, 0.1)
+        # Consistent hydrological ETc / water_applied ratio (0.0 when no water applied)
+        iwue = compute_irrigation_demand_ratio(total_etc, total_water)
 
         return {
             "total_water_mm": total_water,

@@ -19,7 +19,7 @@ Capabilities:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 import math
 import random
@@ -30,7 +30,13 @@ from sqlalchemy.orm import Session
 from app.models.crop import CropGrowthStage
 from app.models.weather import WeatherRecord
 from app.models.zone import SoilProfile, Zone
-from app.service.soil_physics import compute_soil_water_status
+from app.service.crop_phenology import determine_growth_stage_and_kc
+from app.service.et0_calculator import ET0Inputs, FAO56PenmanMonteith
+from app.service.soil_physics import (
+    compute_soil_water_status,
+    get_irrigation_efficiency,
+    step_soil_water_balance,
+)
 from app.repositories.repositories import (
     CropGrowthStageRepository,
     CropRepository,
@@ -76,6 +82,8 @@ class SimulationStepResult:
     simulated_et0_mm: float
     simulated_rain_mm: float
     zone_moisture_levels: dict[int, float]
+    et0_method: str = "FAO56_PM"
+    zone_deep_percolation_mm: dict[int, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -161,9 +169,34 @@ class VirtualFarmSimulator:
             # 15% chance of rain
             rain_mm = round(self.rng.uniform(3.0, 22.0), 1) if self.rng.random() < 0.15 else 0.0
 
-        # Compute FAO-56 Penman-Monteith ET0 estimate
-        # Simplified radiation-temperature approximation for simulation dynamics
-        et0_approx = max(1.5, round(0.0023 * (temp_mean + 17.8) * math.sqrt(temp_max - temp_min) * (solar_rad * 0.408), 2))
+        # Compute FAO-56 Penman-Monteith ET0 using site latitude, altitude, and DOY
+        doy = target_date.timetuple().tm_yday
+        lat_deg = float(farm.latitude) if getattr(farm, "latitude", None) is not None else 18.5
+        alt_m = float(farm.altitude_m) if getattr(farm, "altitude_m", None) is not None else 200.0
+        et0_method = "FAO56_PM"
+        try:
+            et0_inputs = ET0Inputs(
+                temp_max_c=temp_max,
+                temp_min_c=temp_min,
+                humidity_max_pct=min(100.0, humidity_mean + 15.0),
+                humidity_min_pct=max(15.0, humidity_mean - 15.0),
+                humidity_mean_pct=humidity_mean,
+                wind_speed_m_s=wind_speed,
+                solar_radiation_mj_m2=solar_rad,
+                latitude_rad=math.radians(lat_deg),
+                altitude_m=alt_m,
+                day_of_year=doy,
+            )
+            et0_val = round(FAO56PenmanMonteith().compute(et0_inputs), 2)
+        except Exception:
+            et0_method = "HARGREAVES_FALLBACK"
+            et0_val = max(
+                1.5,
+                round(
+                    0.0023 * (temp_mean + 17.8) * math.sqrt(max(0.1, temp_max - temp_min)) * (solar_rad * 0.408),
+                    2,
+                ),
+            )
 
         # Check existing weather record or create
         weather_rec = self.weather_repo.get_for_date(farm_id, target_date)
@@ -183,10 +216,11 @@ class VirtualFarmSimulator:
                 precipitation_mm=rain_mm,
             )
 
-        # 2. Simulate Zone-Level Soil Moisture Dynamics
+        # 2. Simulate Zone-Level Soil Moisture Dynamics (mass-conserving FAO-56 water balance)
         fields = self.field_repo.get_by_farm(farm_id)
         updated_profiles = []
         zone_moistures = {}
+        zone_dp: dict[int, float] = {}
 
         irrig_map = irrigation_events or {}
 
@@ -197,24 +231,49 @@ class VirtualFarmSimulator:
                 fc = latest_soil.field_capacity_pct if (latest_soil and latest_soil.field_capacity_pct) else 30.0
                 wp = latest_soil.wilting_point_pct if (latest_soil and latest_soil.wilting_point_pct) else 12.0
                 curr_theta = latest_soil.volumetric_moisture_pct if (latest_soil and latest_soil.volumetric_moisture_pct) else 22.0
+                root_depth_m = (latest_soil.depth_cm / 100.0) if (latest_soil and latest_soil.depth_cm) else 0.40
 
-                # Crop demand
+                # Resolve crop Kc and dynamic root depth Zr via FAO-56 phenology when available
                 kc = 1.0
                 if zone.crop_name:
                     crop = self.crop_repo.get_by_name(zone.crop_name)
                     if crop:
                         kc = crop.kc_mid
+                        active_stage = self.stage_repo.get_current_for_zone(zone.id)
+                        if active_stage and active_stage.planting_date:
+                            dap = max(0, (target_date - active_stage.planting_date).days)
+                            growth = determine_growth_stage_and_kc(
+                                days_after_planting=dap,
+                                days_initial=crop.days_initial,
+                                days_development=crop.days_development,
+                                days_mid=crop.days_mid,
+                                days_late=crop.days_late,
+                                kc_initial=crop.kc_initial,
+                                kc_mid=crop.kc_mid,
+                                kc_end=crop.kc_end,
+                                root_depth_initial_m=crop.root_depth_initial_m,
+                                root_depth_max_m=crop.root_depth_max_m,
+                                et0_mm=et0_val,
+                            )
+                            kc = growth.current_kc
+                            root_depth_m = growth.current_root_depth_m
 
-                etc = et0_approx * kc
-                irrig_mm = irrig_map.get(zone.id, 0.0)
+                etc = et0_val * kc
+                gross_irrig_mm = float(irrig_map.get(zone.id, 0.0))
 
-                # Depth conversion: 300 mm root zone depth
-                # delta_theta (%) = (Rainfall + Irrigation - ETc) / 300 mm * 100
-                delta_pct = ((rain_mm * 0.8) + irrig_mm - etc) / 300.0 * 100.0
-                noise = self.rng.uniform(-0.3, 0.3)
-
-                new_theta = max(wp * 0.7, min(fc * 1.10, curr_theta + delta_pct + noise))
-                new_theta = round(new_theta, 1)
+                wb = step_soil_water_balance(
+                    initial_moisture_pct=curr_theta,
+                    field_capacity_pct=fc,
+                    wilting_point_pct=wp,
+                    root_depth_m=root_depth_m,
+                    observed_rainfall_mm=rain_mm,
+                    gross_irrigation_mm=gross_irrig_mm,
+                    irrigation_method=zone.irrigation_method,
+                    etc_mm=etc,
+                    min_moisture_floor_factor=0.6,
+                )
+                new_theta = round(wb.final_moisture_pct, 2)
+                dp_mm = round(wb.deep_percolation_mm, 2)
 
                 new_profile = self.soil_repo.create(
                     zone_id=zone.id,
@@ -228,20 +287,26 @@ class VirtualFarmSimulator:
                     sand_pct=latest_soil.sand_pct if latest_soil else 65.0,
                     silt_pct=latest_soil.silt_pct if latest_soil else 20.0,
                     clay_pct=latest_soil.clay_pct if latest_soil else 15.0,
-                    depth_cm=30.0,
+                    depth_cm=round(root_depth_m * 100.0, 1),
                     temperature_c=round(temp_mean - 2.0, 1),
-                    notes=f"Simulated daily telemetry update for {target_date.isoformat()}",
+                    notes=(
+                        f"Simulated daily telemetry update for {target_date.isoformat()} "
+                        f"[{et0_method}, eff_rain={wb.effective_rainfall_mm:.1f}mm, dp={dp_mm:.1f}mm]"
+                    ),
                 )
                 updated_profiles.append(new_profile.id)
                 zone_moistures[zone.id] = new_theta
+                zone_dp[zone.id] = dp_mm
 
         return SimulationStepResult(
             target_date=target_date,
             weather_record_id=weather_rec.id,
             soil_profiles_updated=updated_profiles,
-            simulated_et0_mm=et0_approx,
+            simulated_et0_mm=et0_val,
             simulated_rain_mm=rain_mm,
             zone_moisture_levels=zone_moistures,
+            et0_method=et0_method,
+            zone_deep_percolation_mm=zone_dp,
         )
 
     def apply_zone_manual_irrigation(
@@ -279,13 +344,7 @@ class VirtualFarmSimulator:
 
         # 2. Irrigation method efficiency (eta)
         method = (irrigation_method or zone.irrigation_method or "drip").lower()
-        efficiencies = {
-            "drip": 0.90,
-            "sprinkler": 0.80,
-            "flood": 0.65,
-            "surface": 0.65,
-        }
-        eta = efficiencies.get(method, 0.85)
+        eta = get_irrigation_efficiency(method)
         net_inflow_mm = vol_mm * eta
 
         # 3. Flow rate and pumping duration
@@ -457,7 +516,9 @@ class VirtualFarmSimulator:
                     curr = latest_soil.volumetric_moisture_pct if latest_soil else 22.0
                     fc = latest_soil.field_capacity_pct if latest_soil else 30.0
                     if curr <= auto_irrigate_threshold_pct:
-                        refill_mm = max(10.0, round(((fc - curr) / 100.0) * 300.0 / 0.9, 1))
+                        zr_mm = latest_soil.depth_cm * 10.0 if (latest_soil and latest_soil.depth_cm) else 400.0
+                        eta_z = get_irrigation_efficiency(z.irrigation_method)
+                        refill_mm = max(10.0, round(((fc - curr) / 100.0) * zr_mm / eta_z, 1))
                         day_irrigation[z.id] = max(day_irrigation.get(z.id, 0.0), refill_mm)
 
             step_res = self.advance_day(

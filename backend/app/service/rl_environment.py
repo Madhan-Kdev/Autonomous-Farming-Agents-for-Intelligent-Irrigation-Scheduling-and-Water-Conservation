@@ -30,6 +30,8 @@ import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
 
+from app.service.soil_physics import step_soil_water_balance
+
 logger = logging.getLogger(__name__)
 
 
@@ -87,7 +89,7 @@ class IrrigationGymEnv(gym.Env):
         # [5] Forecast Rain mm: [0.0, 100.0]
         # [6] Temperature C: [-10.0, 55.0]
         # [7] Crop stage idx: [0.0, 3.0]
-        # [8] Stress Index Ks: [0.0, 1.0]
+        # [8] Stress Index (1 - Ks): [0.0, 1.0] (0.0 = no stress, 1.0 = wilting)
         low = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -10.0, 0.0, 0.0], dtype=np.float32)
         high = np.array([100.0, 100.0, 100.0, 25.0, 30.0, 100.0, 55.0, 3.0, 1.0], dtype=np.float32)
         self.observation_space = spaces.Box(low=low, high=high, dtype=np.float32)
@@ -118,15 +120,19 @@ class IrrigationGymEnv(gym.Env):
         temp = float(opts.get("temperature_c", self.np_random.uniform(22.0, 36.0)))
         stage_idx = float(opts.get("growth_stage_idx", self.np_random.integers(0, 4)))
 
-        # Compute initial stress index Ks
-        ks = self._compute_stress_index(sm, fc, wp)
+        # Compute initial FAO-56 stress index (1 - Ks; 0.0 = no stress, 1.0 = wilting)
+        stress_idx = self._compute_stress_index(sm, fc, wp)
 
         self._current_state = np.array(
-            [sm, fc, wp, et0, etc, rain, temp, stage_idx, ks],
+            [sm, fc, wp, et0, etc, rain, temp, stage_idx, stress_idx],
             dtype=np.float32,
         )
 
-        return self._current_state.copy(), {"step": 0, "stress_index": ks}
+        return self._current_state.copy(), {
+            "step": 0,
+            "stress_index": stress_idx,
+            "ks": round(1.0 - stress_idx, 3),
+        }
 
     def step(
         self, action: Any
@@ -142,37 +148,40 @@ class IrrigationGymEnv(gym.Env):
             action_idx = max(0, min(action_idx, len(DISCRETE_ACTIONS) - 1))
             action_mm = DISCRETE_ACTIONS[action_idx]
 
-        sm, fc, wp, et0, etc, rain, temp, stage_idx, prev_ks = self._current_state
+        sm, fc, wp, et0, etc, rain, temp, stage_idx, _prev_stress = self._current_state
 
-        # Effective rain (FAO-56 empirical: 80% if > 5mm, else 0)
-        eff_rain = max(0.0, (rain - 5.0) * 0.8) if rain > 5.0 else 0.0
-
-        # Net irrigation inflow
-        net_irrigation = action_mm * self.application_efficiency
-
-        # Inflow depth in moisture %: Δθ = Net / (10 * Zr)
-        delta_theta_in = (net_irrigation + eff_rain) / (10.0 * self.root_depth_m)
-
-        # Theoretical moisture before drainage
-        theta_theo = sm + delta_theta_in
-
-        # Deep percolation drainage if theta_theo > field_capacity
-        if theta_theo > fc:
-            deep_percolation_mm = (theta_theo - fc) * 10.0 * self.root_depth_m
-            theta_after_drain = fc
+        # Shared FAO-56 root-zone water balance (effective rain, efficiency, DP, ETc)
+        wb = step_soil_water_balance(
+            initial_moisture_pct=float(sm),
+            field_capacity_pct=float(fc),
+            wilting_point_pct=float(wp),
+            root_depth_m=self.root_depth_m,
+            observed_rainfall_mm=float(rain),
+            gross_irrigation_mm=action_mm,
+            irrigation_method=None,
+            etc_mm=float(etc),
+            min_moisture_floor_factor=0.6,
+        )
+        # Preserve configurable application_efficiency on IrrigationGymEnv
+        if self.application_efficiency != wb.irrigation_efficiency:
+            net_irrig = action_mm * self.application_efficiency
+            theta_in = float(sm) + (wb.effective_rainfall_mm + net_irrig) / (10.0 * self.root_depth_m)
+            if theta_in > float(fc):
+                deep_percolation_mm = (theta_in - float(fc)) * 10.0 * self.root_depth_m
+                theta_drained = float(fc)
+            else:
+                deep_percolation_mm = 0.0
+                theta_drained = theta_in
+            new_sm = max(float(wp) * 0.6, theta_drained - float(etc) / (10.0 * self.root_depth_m))
         else:
-            deep_percolation_mm = 0.0
-            theta_after_drain = theta_theo
+            deep_percolation_mm = wb.deep_percolation_mm
+            new_sm = wb.final_moisture_pct
 
-        # Outflow (evapotranspiration)
-        delta_theta_out = etc / (10.0 * self.root_depth_m)
-        new_sm = max(wp * 0.6, theta_after_drain - delta_theta_out)
-
-        # New stress index
-        new_ks = self._compute_stress_index(new_sm, fc, wp)
+        # New stress index (1 - Ks; 0.0 = no stress, 1.0 = wilting)
+        new_stress_idx = self._compute_stress_index(new_sm, fc, wp)
 
         # Reward components
-        crop_health_reward = 2.0 * (1.0 - new_ks)
+        crop_health_reward = 2.0 * (1.0 - new_stress_idx)
         water_cost_penalty = -0.08 * action_mm
         percolation_penalty = -0.40 * deep_percolation_mm
         rain_waste_penalty = -1.5 * action_mm if rain >= 5.0 and action_mm > 0.0 else 0.0
@@ -205,7 +214,7 @@ class IrrigationGymEnv(gym.Env):
         )
 
         self._current_state = np.array(
-            [new_sm, fc, wp, new_et0, new_etc, new_rain, new_temp, stage_idx, new_ks],
+            [new_sm, fc, wp, new_et0, new_etc, new_rain, new_temp, stage_idx, new_stress_idx],
             dtype=np.float32,
         )
 
@@ -215,7 +224,8 @@ class IrrigationGymEnv(gym.Env):
         info = {
             "action_applied_mm": action_mm,
             "soil_moisture_after_pct": round(new_sm, 2),
-            "stress_index": round(new_ks, 3),
+            "stress_index": round(new_stress_idx, 3),
+            "ks": round(1.0 - new_stress_idx, 3),
             "deep_percolation_mm": round(deep_percolation_mm, 2),
             "reward_breakdown": self._last_reward_breakdown,
             "step": self._step_count,
@@ -225,9 +235,9 @@ class IrrigationGymEnv(gym.Env):
 
     def _compute_stress_index(self, sm: float, fc: float, wp: float) -> float:
         """
-        Compute crop water stress index Ks in [0.0, 1.0].
-        0.0 = Optimal, zero stress.
-        1.0 = Severe wilting point drought stress.
+        Compute FAO-56 crop water stress index (1 - Ks) in [0.0, 1.0].
+        0.0 = Optimal, zero stress (Ks = 1.0).
+        1.0 = Severe wilting point drought stress (Ks = 0.0).
         """
         taw = max(fc - wp, 1.0)
         p = 0.50  # average FAO depletion fraction
@@ -243,10 +253,11 @@ class IrrigationGymEnv(gym.Env):
 
     def render(self) -> str | None:
         """Render text summary."""
-        sm, fc, wp, et0, etc, rain, temp, stage_idx, ks = self._current_state
+        sm, fc, wp, et0, etc, rain, temp, stage_idx, stress_idx = self._current_state
+        ks = max(0.0, 1.0 - float(stress_idx))
         out = (
             f"Step {self._step_count} | Moisture: {sm:.1f}% (WP:{wp:.1f}% FC:{fc:.1f}%) | "
-            f"ETc: {etc:.1f}mm | Rain: {rain:.1f}mm | Stress Ks: {ks:.2f}"
+            f"ETc: {etc:.1f}mm | Rain: {rain:.1f}mm | Stress Index (1-Ks): {stress_idx:.2f} (Ks: {ks:.2f})"
         )
         return out
 

@@ -34,7 +34,7 @@ This report consolidates all verified, reproducible experimental results across:
 
 ## 3. Cross-Scenario Strategy Summary (Averaged Across All 4 Scenarios)
 
-| Strategy | Mean Water (mm) | Mean Stress ($K_s$) | Mean Stress Days | Deep Percolation (mm) | Crop Satisfaction (%) | Mean Reward |
+| Strategy | Mean Water (mm) | Mean Stress Index ($1 - K_s$) | Mean Stress Days | Deep Percolation (mm) | Crop Satisfaction (%) | Mean Reward |
 |---|---:|---:|---:|---:|---:|---:|
 | **Timer_Baseline** | 150.0 | 0.453 | 15.0 | 37.17 | 54.7% | **`-91.674`** |
 | **Threshold_Baseline** | 179.25 | 0.2588 | 22.0 | 4.36 | 74.12% | **`21.638`** |
@@ -44,7 +44,7 @@ This report consolidates all verified, reproducible experimental results across:
 
 ## 4. Detailed 4-Scenario × 3-Strategy Experimental Matrix
 
-| Scenario | Strategy | Water (mm) | Save vs Timer | Stress ($K_s$) | Stress Days | Freq | Percolation (mm) | Satisfaction (%) | Reward |
+| Scenario | Strategy | Water (mm) | Save vs Timer | Stress Index ($1 - K_s$) | Stress Days | Freq | Percolation (mm) | Satisfaction (%) | Reward |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Normal | Timer_Baseline | 150.0 | 0.0% | 0.0012 | 0.0 | 10.0 | 0.0 | 99.88% | `7.426` |
 | Normal | Threshold_Baseline | 132.0 | 12.0% | 0.269 | 28.0 | 8.8 | 0.0 | 73.1% | `6.302` |

@@ -140,7 +140,7 @@ def generate_evaluation_report(
         "",
         "## 3. Cross-Scenario Strategy Summary (Averaged Across All 4 Scenarios)",
         "",
-        "| Strategy | Mean Water (mm) | Mean Stress ($K_s$) | Mean Stress Days | Deep Percolation (mm) | Crop Satisfaction (%) | Mean Reward |",
+        "| Strategy | Mean Water (mm) | Mean Stress Index ($1 - K_s$) | Mean Stress Days | Deep Percolation (mm) | Crop Satisfaction (%) | Mean Reward |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
 
@@ -157,7 +157,7 @@ def generate_evaluation_report(
         "",
         "## 4. Detailed 4-Scenario × 3-Strategy Experimental Matrix",
         "",
-        "| Scenario | Strategy | Water (mm) | Save vs Timer | Stress ($K_s$) | Stress Days | Freq | Percolation (mm) | Satisfaction (%) | Reward |",
+        "| Scenario | Strategy | Water (mm) | Save vs Timer | Stress Index ($1 - K_s$) | Stress Days | Freq | Percolation (mm) | Satisfaction (%) | Reward |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ])
 
