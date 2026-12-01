@@ -1,0 +1,6 @@
+execution_path,input_budget_liters,critical_demand_liters,high_demand_liters,medium_demand_liters,critical_allocated_liters,high_allocated_liters,medium_allocated_liters,final_scheduled_volume_liters,budget_violation_liters,violates_budget
+FarmScheduleCoordinator.coordinate -> _apply_water_rationing,50000.0,150000.0,120000.0,100000.0,50000.0,120000.0,0.0,170000.0,120000.0,True
+FarmScheduleCoordinator.coordinate -> _apply_water_rationing,100000.0,150000.0,120000.0,100000.0,100000.0,120000.0,0.0,220000.0,120000.0,True
+FarmScheduleCoordinator.coordinate -> _apply_water_rationing,150000.0,150000.0,120000.0,100000.0,150000.0,120000.0,0.0,270000.0,120000.0,True
+FarmScheduleCoordinator.coordinate -> _apply_water_rationing,200000.0,150000.0,120000.0,100000.0,150000.0,50000.0,0.0,200000.0,0.0,False
+FarmScheduleCoordinator.coordinate -> _apply_water_rationing,370000.0,150000.0,120000.0,100000.0,150000.0,120000.0,100000.0,370000.0,0.0,False
